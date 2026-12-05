@@ -72,11 +72,19 @@
                     </StackPanel>
                 </Grid>
 
-                <DockPanel Grid.Row="4" Margin="0,4,0,6">
-                    <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Accent}" Cursor="Hand"
-                               Text="Alle wählen" MouseLeftButtonUp="SelectAll_Click"/>
-                    <TextBlock x:Name="CountText" Text="Fotos (0)" Foreground="{StaticResource Muted}"/>
-                </DockPanel>
+                <StackPanel Grid.Row="4" Margin="0,4,0,6">
+                    <WrapPanel Margin="0,0,0,6">
+                        <CheckBox x:Name="FmtAll" Content="Alle Fotos" Margin="0,0,12,0" Click="FmtAll_Click"/>
+                        <CheckBox x:Name="FmtJpg" Content="JPG" Margin="0,0,12,0" Click="Fmt_Click"/>
+                        <CheckBox x:Name="FmtTiff" Content="TIFF" Margin="0,0,12,0" Click="Fmt_Click"/>
+                        <CheckBox x:Name="FmtPng" Content="PNG" Click="Fmt_Click"/>
+                    </WrapPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Accent}" Cursor="Hand"
+                                   Text="Alle wählen" MouseLeftButtonUp="SelectAll_Click"/>
+                        <TextBlock x:Name="CountText" Text="Fotos (0)" Foreground="{StaticResource Muted}"/>
+                    </DockPanel>
+                </StackPanel>
 
                 <Border Grid.Row="6" Height="170" Margin="0,8,0,0" Background="#EEEEEE"
                         BorderBrush="{StaticResource Line}" BorderThickness="1">

@@ -66,8 +66,7 @@ public static class ArchiveIndex
 
         var files = new DirectoryInfo(folder)
             .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
-            .Where(f => f.Extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                        f.Extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+            .Where(f => ImageFormats.IsSupported(f.FullName))
             .ToList();
 
         var result = new ConcurrentBag<ArchiveEntry>();
@@ -84,7 +83,18 @@ public static class ArchiveIndex
                 }
                 else
                 {
-                    bool g = ExifGps.TryRead(f.FullName, out double la, out double lo);
+                    bool g; double la, lo;
+                    if (ImageFormats.IsNative(f.FullName))
+                    {
+                        try
+                        {
+                            var m = ImageFormats.ReadNative(f.FullName);
+                            g = m.Lat.HasValue && m.Lon.HasValue;
+                            la = m.Lat ?? 0; lo = m.Lon ?? 0;
+                        }
+                        catch { g = false; la = lo = 0; }
+                    }
+                    else g = ExifGps.TryRead(f.FullName, out la, out lo);
                     result.Add(new ArchiveEntry { P = f.FullName, S = size, T = ticks, G = g, La = la, Lo = lo });
                     Interlocked.Increment(ref read);
                 }

@@ -14,7 +14,9 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - Aufnahmedatum und Uhrzeit bearbeiten, letztes Datum wird gemerkt
 - Fotoliste mit Miniaturen, große Vorschau, Drehung nach EXIF-Ausrichtung
 - Start im maximierten Fenster
-- Formate: derzeit JPG/JPEG
+- Formate: JPG/JPEG, TIFF und PNG (Haken über der Fotoliste blenden Formate ein oder aus). TIFF und PNG werden
+  mit eigenem Code beschrieben (Aufnahmedatum und GPS). HEIC, GIF und BMP sind nicht möglich, dafür wäre ExifTool nötig.
+  Hinweis: Windows zeigt EXIF in PNG-Dateien selbst nicht an, andere Programme (z. B. ExifTool) lesen es.
 
 ## Bauen und starten
 

@@ -11,6 +11,12 @@ public static class ExifHelper
         bool hasGps = false, hasExifDate = false;
         try
         {
+            if (ImageFormats.IsNative(path))
+            {
+                var m = ImageFormats.ReadNative(path);
+                if (m.Date.HasValue) { date = m.Date.Value; hasExifDate = true; }
+                return (date, m.Lat.HasValue && m.Lon.HasValue, hasExifDate);
+            }
             var file = ImageFile.FromFile(path);
             var dt = file.Properties.Get<ExifDateTime>(ExifTag.DateTimeOriginal)
                      ?? file.Properties.Get<ExifDateTime>(ExifTag.DateTime);
@@ -27,6 +33,11 @@ public static class ExifHelper
     // Schreibt GPS und, falls angegeben, das Aufnahmedatum in die EXIF-Daten.
     public static void WriteGps(string path, double lat, double lon, DateTime? date = null)
     {
+        if (ImageFormats.IsNative(path))
+        {
+            ImageFormats.WriteNative(path, lat, lon, date);
+            return;
+        }
         var file = ImageFile.FromFile(path);
 
         if (date.HasValue)

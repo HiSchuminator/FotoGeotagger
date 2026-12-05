@@ -8,6 +8,8 @@ public class AppSettings
     public string LastSourceFolder { get; set; } = "";
     public string ArchiveFolder { get; set; } = "";
     public DateTime? LastDate { get; set; }
+    // Angehakte Formate (JPG, TIFF, PNG); null = alle.
+    public List<string>? Formats { get; set; }
 
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FotoGeotagger", "settings.json");
