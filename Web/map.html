@@ -10,21 +10,32 @@
 <style>
   html, body, #map { height: 100%; margin: 0; }
   .archive-pin { filter: hue-rotate(150deg) saturate(1.6); }
+  .source-pin { filter: hue-rotate(-95deg) saturate(1.4); }
+  .popup-btn { margin-top: 6px; padding: 3px 8px; cursor: pointer; }
   .hint { position: absolute; left: 10px; bottom: 24px; z-index: 1000; background: #fff; padding: 4px 8px;
           border: 1px solid #ccc; border-radius: 4px; font: 12px 'Segoe UI', sans-serif; color: #444; }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div class="hint">Klicken zum Setzen · Marker ziehen zum Verschieben · Rechtsklick auf den Marker entfernt ihn · Mausrad zum Zoomen</div>
+<div class="hint">Klicken zum Setzen · Marker ziehen zum Verschieben · Rechtsklick auf den Marker entfernt ihn · Rot: besuchte Orte · Grün: Fotos im Quellordner</div>
 <script>
   var DEFAULT_VIEW = [52.5200, 13.4050];
   var DEFAULT_ZOOM = 11;
   var map = L.map('map', { preferCanvas: true }).setView(DEFAULT_VIEW, DEFAULT_ZOOM);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap-Mitwirkende'
-  }).addTo(map);
+  // Kartenstile zum Umschalten (Symbol oben rechts auf der Karte)
+  var baseMaps = {
+    'Straßenkarte': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '&copy; OpenStreetMap-Mitwirkende'
+    }),
+    'Satellit': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19, attribution: 'Tiles &copy; Esri'
+    }),
+    'Gelände': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      maxZoom: 17, subdomains: 'abc', attribution: '&copy; OpenStreetMap-Mitwirkende, SRTM | &copy; OpenTopoMap (CC-BY-SA)'
+    })
+  };
+  baseMaps['Straßenkarte'].addTo(map);
 
   var marker = null;
 
@@ -60,9 +71,12 @@
 
   // Karte so zoomen, dass alle Orte aus dem Archiv sichtbar sind.
   window.zoomToArchive = function () {
+    // Bereich aus Archiv-Orten (rot) und Fotos im Quellordner (grün)
     var b = archiveLayer.getBounds();
-    if (b.isValid()) map.fitBounds(b, { padding: [40, 40], maxZoom: 14 });
-    else post({ type: 'error', message: 'Noch keine Orte im Archiv. Bitte zuerst einen Archivordner wählen.' });
+    if (!b.isValid()) b = L.latLngBounds([]);
+    sourceLayer.eachLayer(function (l) { b.extend(l.getLatLng()); });
+    if (b.isValid()) map.fitBounds(b, { padding: [60, 60], maxZoom: 14 });
+    else post({ type: 'error', message: 'Noch keine Orte vorhanden. Wählen Sie einen Archivordner oder einen Quellordner mit GPS-Fotos.' });
   };
 
   function esc(s) {
@@ -72,8 +86,38 @@
   function popupHtml(p, place) {
     var title = place ? esc([place.city, place.state].filter(Boolean).join(', ')) : 'Ort wird ermittelt …';
     var n = p[2] + (p[2] === 1 ? ' Foto' : ' Fotos');
-    return '<b>' + title + '</b><br>' + n + '<br><span style="color:#666">z. B. ' + esc(p[3]) + ' / ' + esc(p[4]) + '</span>';
+    return '<b>' + title + '</b><br>' + n + '<br><span style="color:#666">z. B. ' + esc(p[3]) + ' / ' + esc(p[4]) + '</span>' +
+      '<br><button class="popup-btn" onclick="useArchivePlace(' + p[0] + ',' + p[1] + ')">Diesen Ort übernehmen</button>';
   }
+
+  // Ort aus dem Archiv als Arbeits-Pin übernehmen (Bundesland und Ort werden dabei gefüllt).
+  window.useArchivePlace = function (lat, lon) {
+    map.closePopup();
+    setPoint(lat, lon, true);
+  };
+
+  // ---- Fotos im Quellordner (grüne Pins) ----
+  var sourceLayer = L.layerGroup().addTo(map);
+  var sourceIcon = new L.Icon.Default({ className: 'source-pin' });
+
+  // points: [lat, lon, [Dateinamen]]
+  function showSource(points) {
+    sourceLayer.clearLayers();
+    points.forEach(function (p) {
+      var names = p[2];
+      var m = L.marker([p[0], p[1]], { icon: sourceIcon, bubblingMouseEvents: false, title: names.join(', ') });
+      var shown = names.slice(0, 6).map(esc).join('<br>') + (names.length > 6 ? '<br>… (' + names.length + ' Fotos)' : '');
+      m.bindPopup('<b>Foto im Quellordner</b><br>' + shown);
+      m.on('click', function () { post({ type: 'pickPhoto', name: names[0] }); });
+      sourceLayer.addLayer(m);
+    });
+  }
+
+  window.zoomToSource = function () {
+    var pts = [];
+    sourceLayer.eachLayer(function (l) { pts.push(l.getLatLng()); });
+    if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15 });
+  };
 
   async function openInfo(m, p) {
     var key = p[0].toFixed(3) + ',' + p[1].toFixed(3);
@@ -102,7 +146,14 @@
 
   window.chrome.webview.addEventListener('message', function (e) {
     if (e.data && e.data.type === 'archive') showArchive(e.data.points || []);
+    if (e.data && e.data.type === 'source') showSource(e.data.points || []);
   });
+
+  // Umschalter für Kartenstil und Ebenen (Besuchte Orte, Fotos im Quellordner)
+  L.control.layers(baseMaps, {
+    '<span style="color:#d33">●</span> Besuchte Orte (Archiv)': archiveLayer,
+    '<span style="color:#2a2">●</span> Fotos im Quellordner': sourceLayer
+  }, { position: 'topright' }).addTo(map);
 
   function setPoint(lat, lon, geocode) {
     if (!marker) {

@@ -18,6 +18,19 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - Aufnahmedatum und Uhrzeit bearbeiten, letztes Datum wird gemerkt
 - Fotoliste mit Miniaturen, große Vorschau, Drehung nach EXIF-Ausrichtung
 - Start im maximierten Fenster
+- Vorschaubild zoomen: Mausrad (bis 12-fach, um die Mausposition), Ziehen verschiebt, Doppelklick setzt zurück;
+  beim Hineinzoomen wird das Foto in höherer Auflösung nachgeladen
+- Mehrfachauswahl in der Fotoliste (Shift/Strg, Leertaste setzt Haken), Rechtsklick-Menü zum Markieren
+  (ausgewählte, alle ohne GPS, alle mit GPS)
+- Drag & Drop: Ordner oder Fotos aufs Fenster ziehen lädt sie
+- "Ort übertragen": Ort eines ausgewählten Fotos mit GPS auf die markierten Fotos übertragen
+- "Nach Zeit zuordnen": Fotos ohne GPS bekommen den Ort des zeitlich nächsten Fotos mit GPS (Zeitfenster einstellbar,
+  Standard 30 Minuten). Ein zugeordneter Ort hat Vorrang vor dem Pin.
+- Vorschau vor dem Schreiben: Tabelle mit neuem Namen, Datum, Ort und Koordinaten, erst "Jetzt schreiben" legt Dateien an
+- Protokoll (`protokoll.csv`) und "Letzten Lauf rückgängig" (erzeugte Fotos landen im Papierkorb)
+- Grüne Pins zeigen die Fotos mit GPS im Quellordner, "Alle Orte" zoomt auf rote und grüne Pins
+- Kartenstil umschaltbar (Straßenkarte, Satellit, Gelände) und Ebenen ein- oder ausblendbar (Symbol oben rechts)
+- Klick auf einen roten Archiv-Pin: "Diesen Ort übernehmen" setzt ihn als Arbeits-Pin
 - Formate: JPG/JPEG, TIFF und PNG (Haken über der Fotoliste blenden Formate ein oder aus). TIFF und PNG werden
   mit eigenem Code beschrieben (Aufnahmedatum und GPS). HEIC, GIF und BMP sind nicht möglich, dafür wäre ExifTool nötig.
   Hinweis: Windows zeigt EXIF in PNG-Dateien selbst nicht an, andere Programme (z. B. ExifTool) lesen es.

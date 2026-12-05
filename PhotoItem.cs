@@ -28,6 +28,18 @@ public class PhotoItem : INotifyPropertyChanged
     public double? Lon { get; init; }
     public BitmapSource? Thumb { get; init; }
 
+    // Ort, der dem Foto zugeordnet wurde (von einem anderen Foto oder nach Zeit). Hat Vorrang vor dem Pin.
+    public double? AssignedLat { get; set; }
+    public double? AssignedLon { get; set; }
+    public string? AssignedState { get; set; }
+    public string? AssignedPlace { get; set; }
+    public bool HasAssigned => AssignedLat.HasValue && AssignedLon.HasValue;
+
+    // Koordinaten, die für die Anzeige auf der Karte gelten: zugeordnet, sonst die im Foto gespeicherten.
+    public (double Lat, double Lon)? EffectiveCoords =>
+        HasAssigned ? (AssignedLat!.Value, AssignedLon!.Value)
+        : (Lat.HasValue && Lon.HasValue ? (Lat.Value, Lon.Value) : null);
+
     public bool IsChecked
     {
         get => _isChecked;

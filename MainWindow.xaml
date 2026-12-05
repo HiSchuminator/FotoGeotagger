@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="Foto-Geotagger" Icon="app.ico" Width="1180" Height="840" MinWidth="900" MinHeight="760"
-        WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="#F7F7F7">
+        WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="#F7F7F7"
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -84,11 +85,22 @@
                                    Text="Alle wählen" MouseLeftButtonUp="SelectAll_Click"/>
                         <TextBlock x:Name="CountText" Text="Fotos (0)" Foreground="{StaticResource Muted}"/>
                     </DockPanel>
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Content="Ohne GPS markieren" Padding="8,3" Margin="0,0,6,4" Click="SelectNoGps_Click"
+                                ToolTip="Alle Fotos ohne GPS-Daten markieren"/>
+                        <Button Content="Ort übertragen" Padding="8,3" Margin="0,0,6,4" Click="TransferLocation_Click"
+                                ToolTip="Ort des gewählten Fotos (mit GPS) auf alle markierten Fotos übertragen"/>
+                        <Button Content="Nach Zeit zuordnen …" Padding="8,3" Margin="0,0,0,4" Click="TimeMatch_Click"
+                                ToolTip="Fotos ohne GPS bekommen den Ort des zeitlich nächsten Fotos mit GPS"/>
+                    </WrapPanel>
                 </StackPanel>
 
-                <Border Grid.Row="6" Height="170" Margin="0,8,0,0" Background="#EEEEEE"
-                        BorderBrush="{StaticResource Line}" BorderThickness="1">
-                    <Grid>
+                <Border x:Name="PreviewBox" Grid.Row="6" Height="170" Margin="0,8,0,0" Background="#EEEEEE"
+                        BorderBrush="{StaticResource Line}" BorderThickness="1" ClipToBounds="True"
+                        MouseWheel="PreviewBox_MouseWheel" MouseLeftButtonDown="PreviewBox_MouseDown"
+                        MouseLeftButtonUp="PreviewBox_MouseUp" MouseMove="PreviewBox_MouseMove"
+                        ToolTip="Mausrad: zoomen · Ziehen: verschieben · Doppelklick: zurücksetzen">
+                    <Grid ClipToBounds="True">
                         <Image x:Name="PreviewImage" Stretch="Uniform"/>
                         <TextBlock x:Name="PreviewHint" Text="Foto anklicken für die Vorschau" Foreground="{StaticResource Muted}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -108,8 +120,21 @@
                 </StackPanel>
 
                 <ListBox Grid.Row="5" x:Name="PhotoList" BorderBrush="{StaticResource Line}"
+                         SelectionMode="Extended" KeyDown="PhotoList_KeyDown"
                          SelectionChanged="PhotoList_SelectionChanged"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ToolTip="Umschalt/Strg + Klick wählt mehrere Fotos, Leertaste markiert sie, Rechtsklick öffnet weitere Aktionen">
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Ausgewählte markieren" Click="MarkSelected_Click"/>
+                            <MenuItem Header="Markierung der Ausgewählten aufheben" Click="UnmarkSelected_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Alle ohne GPS markieren" Click="SelectNoGps_Click"/>
+                            <MenuItem Header="Alle mit GPS markieren" Click="SelectWithGps_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Zugeordneten Ort entfernen" Click="ClearAssigned_Click"/>
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -153,7 +178,7 @@
             </DockPanel>
             <DockPanel Grid.Row="0" Margin="12" LastChildFill="True">
                 <Button DockPanel.Dock="Right" Content="Alle Orte" Margin="8,0,0,0" Click="ZoomArchive_Click"
-                        ToolTip="Karte so zoomen, dass alle Orte aus dem Archiv (rote Pins) sichtbar sind"/>
+                        ToolTip="Karte so zoomen, dass alle Orte sichtbar sind: Archiv (rote Pins) und Fotos im Quellordner (grüne Pins)"/>
                 <Button DockPanel.Dock="Right" Content="Pin entfernen" Margin="8,0,0,0" Click="RemovePin_Click"
                         ToolTip="Gesetzten Pin von der Karte entfernen (auch: Rechtsklick auf den Pin)"/>
                 <Button DockPanel.Dock="Right" Content="Zum Pin" Margin="8,0,0,0" Click="ZoomCurrent_Click"
@@ -176,6 +201,11 @@
             <DockPanel>
                 <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Standort auf Fotos anwenden"
                         Background="#191919" Foreground="White" Margin="14,0,0,0" Click="Apply_Click"/>
+                <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Letzten Lauf rückgängig" Margin="14,0,0,0"
+                        IsEnabled="False" Click="Undo_Click"
+                        ToolTip="Die im letzten Lauf erstellten Fotos in den Papierkorb verschieben (Originale bleiben unverändert)"/>
+                <Button DockPanel.Dock="Right" Content="Protokoll" Margin="14,0,0,0" Click="OpenLog_Click"
+                        ToolTip="Protokoll aller Läufe öffnen (CSV)"/>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="ArchiveStatus" Foreground="{StaticResource Accent}" FontSize="12" Margin="0,0,0,2"/>
                     <TextBlock x:Name="StatusText" Text="Quellordner wählen, Foto markieren, Punkt auf der Karte setzen."

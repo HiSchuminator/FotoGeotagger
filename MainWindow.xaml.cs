@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitPreviewZoom();
         PhotoList.ItemsSource = _photos;
         InitFormats();
         foreach (var key in HistoryKeys) FillHistory(key);
@@ -28,6 +29,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             RestoreLastSource();
+            UpdateUndoButton();
             ArchiveBox.Text = _settings.ArchiveFolder;
             _ = RefreshArchiveAsync(false);
             await InitMapAsync();
@@ -197,6 +199,18 @@ public partial class MainWindow : Window
                 _lon = root.GetProperty("lon").GetDouble();
                 CoordText.Text = $"{_lat:0.00000}, {_lon:0.00000}";
                 break;
+            case "pickPhoto":
+                {
+                    string nm = root.GetProperty("name").GetString() ?? "";
+                    var ph = _photos.FirstOrDefault(p => p.Name.Equals(nm, StringComparison.OrdinalIgnoreCase));
+                    if (ph != null && IsVisible(ph))
+                    {
+                        PhotoList.SelectedItems.Clear();
+                        PhotoList.SelectedItem = ph;
+                        PhotoList.ScrollIntoView(ph);
+                    }
+                    break;
+                }
             case "cleared":
                 _lat = _lon = null;
                 CoordText.Text = "";
@@ -496,6 +510,7 @@ public partial class MainWindow : Window
             ? "Im Ordner wurden keine Fotos (JPG, TIFF, PNG) gefunden."
             : "Fotos markieren und einen Punkt auf der Karte setzen.";
         UpdateExample();
+        RefreshSourcePins();
     }
 
     private static BitmapSource? LoadThumb(string path) => LoadImage(path, 112);
@@ -543,7 +558,11 @@ public partial class MainWindow : Window
 
     private void PhotoList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (PhotoList.SelectedItem is not PhotoItem photo)
+        // Bei Mehrfachauswahl zeigt die Vorschau das zuletzt angeklickte Foto.
+        var photo = (e.AddedItems.Count > 0 ? e.AddedItems[e.AddedItems.Count - 1] : PhotoList.SelectedItem) as PhotoItem;
+        if (photo == null || !PhotoList.SelectedItems.Contains(photo))
+            photo = PhotoList.SelectedItems.Count > 0 ? PhotoList.SelectedItems[0] as PhotoItem : null;
+        if (photo == null)
         {
             PreviewImage.Source = null;
             PreviewHint.Visibility = Visibility.Visible;
@@ -551,6 +570,9 @@ public partial class MainWindow : Window
             return;
         }
         var img = LoadImage(photo.Path, 800);
+        ResetZoom();
+        _previewPhoto = photo;
+        _previewHiRes = false;
         PreviewImage.Source = img;
         PreviewHint.Visibility = img == null ? Visibility.Visible : Visibility.Collapsed;
         ShowDate(photo.DateTaken);
@@ -560,11 +582,11 @@ public partial class MainWindow : Window
     // Hat das gewählte Foto GPS-Daten, wird der Pin an dieser Stelle auf der Karte gesetzt.
     private async Task ShowPhotoPinAsync(PhotoItem photo)
     {
-        if (photo.Lat is not double lat || photo.Lon is not double lon) return;
+        if (photo.EffectiveCoords is not (double lat, double lon)) return;
         try
         {
             await _mapReadyTcs.Task;
-            if (!ReferenceEquals(PhotoList.SelectedItem, photo)) return;
+            if (!PhotoList.SelectedItems.Contains(photo)) return;
             string la = lat.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             string lo = lon.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             await Map.CoreWebView2.ExecuteScriptAsync($"setMarker({la}, {lo})");
@@ -575,12 +597,286 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---------- Zoom in der Vorschau ----------
+
+    private readonly ScaleTransform _zoomScale = new(1, 1);
+    private readonly TranslateTransform _zoomMove = new();
+    private bool _panning;
+    private Point _panStart;
+    private double _panX, _panY;
+    private PhotoItem? _previewPhoto;
+    private bool _previewHiRes;
+
+    private void InitPreviewZoom()
+    {
+        var g = new TransformGroup();
+        g.Children.Add(_zoomScale);
+        g.Children.Add(_zoomMove);
+        PreviewImage.RenderTransform = g;
+        PreviewImage.RenderTransformOrigin = new Point(0, 0);
+    }
+
+    private void ResetZoom()
+    {
+        _zoomScale.ScaleX = _zoomScale.ScaleY = 1;
+        _zoomMove.X = _zoomMove.Y = 0;
+        PreviewBox.Cursor = Cursors.Arrow;
+    }
+
+    // Verschiebung so begrenzen, dass das Bild den Rahmen immer ausfüllt.
+    private void ClampZoom()
+    {
+        double w = PreviewImage.ActualWidth, h = PreviewImage.ActualHeight, s = _zoomScale.ScaleX;
+        _zoomMove.X = Math.Clamp(_zoomMove.X, w - w * s, 0);
+        _zoomMove.Y = Math.Clamp(_zoomMove.Y, h - h * s, 0);
+    }
+
+    private void PreviewBox_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (PreviewImage.Source == null) return;
+        double s1 = _zoomScale.ScaleX;
+        double s2 = Math.Clamp(s1 * (e.Delta > 0 ? 1.25 : 1 / 1.25), 1, 12);
+        if (Math.Abs(s2 - s1) < 0.0001) return;
+
+        // Zoom um die Mausposition
+        var p = e.GetPosition(PreviewImage);
+        var pos = new Point(p.X * s1 + _zoomMove.X, p.Y * s1 + _zoomMove.Y);
+        _zoomScale.ScaleX = _zoomScale.ScaleY = s2;
+        _zoomMove.X = pos.X - p.X * s2;
+        _zoomMove.Y = pos.Y - p.Y * s2;
+        ClampZoom();
+
+        PreviewBox.Cursor = s2 > 1.001 ? Cursors.Hand : Cursors.Arrow;
+        if (s2 > 1.3 && !_previewHiRes) _ = LoadHiResPreviewAsync();
+        e.Handled = true;
+    }
+
+    // Beim Hineinzoomen das Foto in höherer Auflösung nachladen, damit es scharf bleibt.
+    private async Task LoadHiResPreviewAsync()
+    {
+        var photo = _previewPhoto;
+        if (photo == null) return;
+        _previewHiRes = true;
+        var img = await Task.Run(() => LoadImage(photo.Path, 3200));
+        if (img != null && ReferenceEquals(photo, _previewPhoto)) PreviewImage.Source = img;
+    }
+
+    private void PreviewBox_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) { ResetZoom(); return; }
+        if (_zoomScale.ScaleX <= 1.001) return;
+        _panning = true;
+        _panStart = e.GetPosition(PreviewBox);
+        _panX = _zoomMove.X;
+        _panY = _zoomMove.Y;
+        PreviewBox.CaptureMouse();
+    }
+
+    private void PreviewBox_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_panning) return;
+        var p = e.GetPosition(PreviewBox);
+        _zoomMove.X = _panX + (p.X - _panStart.X);
+        _zoomMove.Y = _panY + (p.Y - _panStart.Y);
+        ClampZoom();
+    }
+
+    private void PreviewBox_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _panning = false;
+        PreviewBox.ReleaseMouseCapture();
+    }
+
+    // ---------- Mehrfachauswahl, Drag & Drop ----------
+
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    // Ordner oder Fotos aus dem Explorer in die App ziehen: Der Ordner wird als Quelle geladen,
+    // gezogene Fotos werden markiert.
+    private async void Window_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0) return;
+        string first = paths[0];
+        string folder = Directory.Exists(first) ? first : (Path.GetDirectoryName(first) ?? "");
+        if (folder.Length == 0 || !Directory.Exists(folder)) return;
+
+        var droppedNames = paths.Where(File.Exists).Where(ImageFormats.IsSupported)
+            .Where(f => string.Equals(Path.GetDirectoryName(f), folder.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            .Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        SourceBox.Text = folder;
+        _loadedSource = "";
+        await TryLoadSourceAsync();
+
+        if (droppedNames.Count > 0)
+        {
+            foreach (var p in _photos) p.IsChecked = droppedNames.Contains(p.Name);
+            UpdateExample();
+            StatusText.Text = $"{droppedNames.Count} {(droppedNames.Count == 1 ? "Foto" : "Fotos")} per Drag & Drop markiert.";
+        }
+    }
+
+    private void PhotoList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space) return;
+        var sel = PhotoList.SelectedItems.OfType<PhotoItem>().ToList();
+        if (sel.Count == 0) return;
+        bool check = sel.Any(p => !p.IsChecked);
+        foreach (var p in sel) p.IsChecked = check;
+        UpdateExample();
+        e.Handled = true;
+    }
+
+    private void SetChecked(IEnumerable<PhotoItem> items, bool value)
+    {
+        foreach (var p in items.ToList()) p.IsChecked = value;
+        UpdateExample();
+    }
+
+    private void MarkSelected_Click(object sender, RoutedEventArgs e) =>
+        SetChecked(PhotoList.SelectedItems.OfType<PhotoItem>(), true);
+
+    private void UnmarkSelected_Click(object sender, RoutedEventArgs e) =>
+        SetChecked(PhotoList.SelectedItems.OfType<PhotoItem>(), false);
+
+    private void SelectNoGps_Click(object sender, RoutedEventArgs e)
+    {
+        var vis = Visible.ToList();
+        foreach (var p in vis) p.IsChecked = !p.HasGps;
+        UpdateExample();
+        StatusText.Text = $"{vis.Count(p => !p.HasGps)} Fotos ohne GPS markiert.";
+    }
+
+    private void SelectWithGps_Click(object sender, RoutedEventArgs e)
+    {
+        var vis = Visible.ToList();
+        foreach (var p in vis) p.IsChecked = p.HasGps;
+        UpdateExample();
+        StatusText.Text = $"{vis.Count(p => p.HasGps)} Fotos mit GPS markiert.";
+    }
+
+    private static void ResetStatus(PhotoItem p)
+    {
+        p.Status = p.HasGps ? "GPS vorhanden" : "kein GPS";
+        p.StatusBrush = p.HasGps ? Brushes.SeaGreen : Brushes.Gray;
+    }
+
+    // ---------- Ort zuordnen: von einem Foto übertragen, nach Aufnahmezeit ----------
+
+    private void ClearAssigned_Click(object sender, RoutedEventArgs e)
+    {
+        var sel = PhotoList.SelectedItems.OfType<PhotoItem>().Where(p => p.HasAssigned).ToList();
+        foreach (var p in sel)
+        {
+            p.AssignedLat = p.AssignedLon = null;
+            p.AssignedState = p.AssignedPlace = null;
+            ResetStatus(p);
+        }
+        RefreshSourcePins();
+        StatusText.Text = sel.Count == 0 ? "Bei den ausgewählten Fotos ist kein Ort zugeordnet."
+                                         : $"Zugeordneter Ort bei {sel.Count} Fotos entfernt.";
+    }
+
+    // Ort des gewählten Fotos (mit GPS) auf alle markierten Fotos übertragen.
+    private async void TransferLocation_Click(object sender, RoutedEventArgs e)
+    {
+        var sel = PhotoList.SelectedItems.OfType<PhotoItem>().ToList();
+        if (sel.Count != 1 || sel[0].EffectiveCoords is not (double lat, double lon))
+        {
+            StatusText.Text = "Wählen Sie genau ein Foto mit GPS-Daten als Quelle des Ortes (anklicken).";
+            return;
+        }
+        var src = sel[0];
+        var targets = Visible.Where(p => p.IsChecked && !ReferenceEquals(p, src)).ToList();
+        if (targets.Count == 0)
+        {
+            StatusText.Text = "Markieren Sie zuerst die Fotos, die den Ort von „" + src.Name + "“ bekommen sollen.";
+            return;
+        }
+        await AssignLocationsAsync(targets.Select(t => (t, lat, lon, "Ort von " + src.Name)).ToList());
+    }
+
+    // Fotos ohne GPS dem zeitlich nächsten Foto mit GPS zuordnen.
+    private async void TimeMatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_photos.Count == 0) { StatusText.Text = "Laden Sie zuerst einen Quellordner."; return; }
+        var dlg = new TimeMatchWindow(this, Visible.ToList(), _settings.TimeWindowMinutes);
+        if (dlg.ShowDialog() != true || dlg.Result.Count == 0) return;
+        _settings.TimeWindowMinutes = dlg.WindowMinutes;
+        _settings.Save();
+        await AssignLocationsAsync(dlg.Result
+            .Where(r => r.Reference.EffectiveCoords.HasValue)
+            .Select(r => (r.Photo, r.Reference.EffectiveCoords!.Value.Lat, r.Reference.EffectiveCoords!.Value.Lon,
+                          $"nach Zeit von {r.Reference.Name}, {r.Delta}"))
+            .ToList());
+    }
+
+    // Weist Fotos einen Ort zu, markiert sie und ermittelt Bundesland und Ort (höchstens 1 Anfrage pro Sekunde).
+    private async Task AssignLocationsAsync(List<(PhotoItem Photo, double Lat, double Lon, string Note)> items)
+    {
+        foreach (var it in items)
+        {
+            it.Photo.AssignedLat = it.Lat;
+            it.Photo.AssignedLon = it.Lon;
+            it.Photo.AssignedState = null;
+            it.Photo.AssignedPlace = null;
+            it.Photo.IsChecked = true;
+            it.Photo.Status = "Ort zugeordnet (" + it.Note + ")";
+            it.Photo.StatusBrush = Brushes.SteelBlue;
+        }
+        UpdateExample();
+        RefreshSourcePins();
+
+        int done = 0;
+        foreach (var it in items)
+        {
+            StatusText.Text = $"Ortsnamen werden ermittelt … {++done}/{items.Count}";
+            var info = await Geocoder.ReverseAsync(it.Lat, it.Lon);
+            if (info != null)
+            {
+                it.Photo.AssignedState = info.State;
+                it.Photo.AssignedPlace = info.City;
+                it.Photo.Status = $"Ort: {info.City}, {info.State} ({it.Note})";
+            }
+        }
+        StatusText.Text = $"{items.Count} {(items.Count == 1 ? "Foto" : "Fotos")} mit Ort versehen und markiert. " +
+                          "Mit „Standort auf Fotos anwenden“ werden sie geschrieben.";
+    }
+
+    // ---------- Fotos des Quellordners als grüne Pins ----------
+
+    private async void RefreshSourcePins()
+    {
+        try
+        {
+            await _mapReadyTcs.Task;
+            var points = _photos
+                .Select(p => (Photo: p, C: p.EffectiveCoords))
+                .Where(x => x.C.HasValue)
+                .GroupBy(x => (Math.Round(x.C!.Value.Lat, 5), Math.Round(x.C!.Value.Lon, 5)))
+                .Select(g => new object[] { g.Key.Item1, g.Key.Item2, g.Select(x => x.Photo.Name).ToList() })
+                .ToList();
+            Map.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "source", points }));
+        }
+        catch
+        {
+            // Karte nicht verfügbar: Pins fehlen nur in der Anzeige.
+        }
+    }
+
     // ---------- Aufnahmedatum bearbeiten ----------
 
     private bool _updatingDate;
 
+    private DateTime _shownDate;
+
     private void ShowDate(DateTime value)
     {
+        _shownDate = new DateTime(value.Ticks - value.Ticks % TimeSpan.TicksPerSecond);
         _updatingDate = true;
         DatePick.SelectedDate = value.Date;
         TimeBox.Text = value.ToString("HH:mm:ss");
@@ -615,13 +911,19 @@ public partial class MainWindow : Window
             StatusText.Text = "Uhrzeit bitte als HH:mm:ss eingeben, z. B. 14:30:00.";
             return;
         }
+        // Nur wirklich geänderte Werte übernehmen (sonst würde schon das Verlassen des Feldes
+        // bei Mehrfachauswahl alle Fotos auf dasselbe Datum setzen).
+        if (value.Value == _shownDate) return;
+        _shownDate = value.Value;
         RememberDate(value.Value);
-        if (PhotoList.SelectedItem is PhotoItem photo)
+        // Bei Mehrfachauswahl gilt das Datum für alle ausgewählten Fotos.
+        var targets = PhotoList.SelectedItems.OfType<PhotoItem>().ToList();
+        foreach (var photo in targets)
         {
             photo.DateTaken = value.Value;
             photo.DateEdited = true;
-            UpdateExample();
         }
+        if (targets.Count > 0) UpdateExample();
     }
 
     private void DatePick_Changed(object sender, SelectionChangedEventArgs e) => ApplyDateToSelected();
@@ -679,61 +981,146 @@ public partial class MainWindow : Window
 
     // ---------- Anwenden ----------
 
+    private sealed record PlanItem(PhotoItem Photo, string Dest, double Lat, double Lon, string State, string Place,
+                                   DateTime Date, bool WritesDate);
+
+    // Legt fest, welches Foto unter welchem Namen mit welchem Ort entsteht. Schreibt noch nichts.
+    private async Task<List<PlanItem>> BuildPlanAsync(List<PhotoItem> selected, string target, string pattern)
+    {
+        var plan = new List<PlanItem>();
+        var counters = new Dictionary<string, int>();
+        var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var photo in selected)
+        {
+            double lat, lon;
+            string state, place;
+            if (photo.AssignedLat is double al && photo.AssignedLon is double ao)
+            {
+                // Zugeordneter Ort (von einem Foto oder nach Zeit) hat Vorrang vor dem Pin.
+                lat = al; lon = ao;
+                if (photo.AssignedState == null)
+                {
+                    var info = await Geocoder.ReverseAsync(al, ao);
+                    photo.AssignedState = info?.State ?? "";
+                    photo.AssignedPlace = info?.City ?? "";
+                }
+                state = photo.AssignedState ?? "";
+                place = photo.AssignedPlace ?? "";
+            }
+            else
+            {
+                lat = _lat!.Value; lon = _lon!.Value;
+                state = StateBox.Text;
+                place = PlaceBox.Text;
+            }
+
+            string ext = Path.GetExtension(photo.Path).ToLowerInvariant();
+            string key = NameFormatter.Format(pattern, photo.DateTaken, state, place, -1);
+            counters.TryGetValue(key, out int n);
+
+            // Bei gleichem Namen (Format ohne XXX) wird ein Zähler angehängt, sonst zählt XXX hoch.
+            string dest, prevStem = "";
+            int dup = 0;
+            do
+            {
+                string stem = NameFormatter.Format(pattern, photo.DateTaken, state, place, n);
+                if (stem.Length == 0) stem = "Foto";
+                dup = stem == prevStem ? dup + 1 : 0;
+                prevStem = stem;
+                dest = Path.Combine(target, stem + (dup > 0 ? "_" + dup : "") + ext);
+                n++;
+            } while (File.Exists(dest) || reserved.Contains(dest));
+            counters[key] = n;
+            reserved.Add(dest);
+
+            // Aufnahmedatum nur schreiben, wenn es geändert wurde oder im Foto fehlte.
+            plan.Add(new PlanItem(photo, dest, lat, lon, state, place, photo.DateTaken,
+                                  photo.DateEdited || !photo.HasExifDate));
+        }
+        return plan;
+    }
+
     private async void Apply_Click(object sender, RoutedEventArgs e)
     {
         var selected = Visible.Where(p => p.IsChecked).ToList();
         if (selected.Count == 0) { StatusText.Text = "Markieren Sie zuerst mindestens ein Foto."; return; }
-        if (_lat is null || _lon is null) { StatusText.Text = "Setzen Sie zuerst einen Punkt auf der Karte."; return; }
+        if (selected.Any(p => !p.HasAssigned) && (_lat is null || _lon is null))
+        {
+            StatusText.Text = "Setzen Sie zuerst einen Punkt auf der Karte (oder ordnen Sie den Fotos einen Ort zu).";
+            return;
+        }
         if (string.IsNullOrWhiteSpace(TargetBox.Text)) { StatusText.Text = "Wählen Sie einen Zielordner."; return; }
 
-        double lat = _lat.Value, lon = _lon.Value;
         TargetBox.Text = NormalizePath(TargetBox.Text);
-        string target = TargetBox.Text, pattern = PatternBox.Text, state = StateBox.Text, place = PlaceBox.Text;
+        string target = TargetBox.Text, pattern = PatternBox.Text;
         foreach (var k in new[] { "Target", "Pattern", "State", "Place" }) RememberHistory(k);
 
         ApplyButton.IsEnabled = false;
-        Progress.Maximum = selected.Count;
-        Progress.Value = 0;
+        StatusText.Text = "Vorschau wird erstellt …";
 
+        List<PlanItem> plan;
+        try
+        {
+            plan = await BuildPlanAsync(selected, target, pattern);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Vorschau nicht möglich: " + ex.Message;
+            ApplyButton.IsEnabled = true;
+            return;
+        }
+
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var rows = plan.Select(p => new PlanRow
+        {
+            Source = p.Photo.Name,
+            NewName = Path.GetFileName(p.Dest),
+            DateText = p.Date.ToString("dd.MM.yyyy HH:mm:ss") + (p.WritesDate ? "  (wird eingetragen)" : ""),
+            State = p.State,
+            Place = p.Place,
+            Coords = p.Lat.ToString("0.00000", inv) + ", " + p.Lon.ToString("0.00000", inv)
+        }).ToList();
+
+        if (new PlanWindow(this, rows, target).ShowDialog() != true)
+        {
+            StatusText.Text = "Abgebrochen. Es wurde nichts geschrieben.";
+            ApplyButton.IsEnabled = true;
+            return;
+        }
+
+        Progress.Maximum = plan.Count;
+        Progress.Value = 0;
         int ok = 0, failed = 0;
+        var written = new List<LogEntry>();
+
         try
         {
             Directory.CreateDirectory(target);
-            var counters = new Dictionary<string, int>();
-
-            foreach (var photo in selected)
+            foreach (var item in plan)
             {
+                var photo = item.Photo;
                 StatusText.Text = $"Verarbeite {photo.Name} …";
                 try
                 {
-                    string ext = Path.GetExtension(photo.Path).ToLowerInvariant();
-                    string key = NameFormatter.Format(pattern, photo.DateTaken, state, place, -1);
-                    counters.TryGetValue(key, out int n);
-
-                    // Endlosschleife vermeiden: ändert sich der Name nicht (Format ohne XXX),
-                    // wird bei Kollision ein Zähler angehängt.
-                    string dest;
-                    int attempt = 0;
-                    do
-                    {
-                        string stem = NameFormatter.Format(pattern, photo.DateTaken, state, place, n);
-                        if (stem.Length == 0) stem = "Foto";
-                        dest = Path.Combine(target, stem + (attempt > 0 ? "_" + attempt : "") + ext);
-                        n++;
-                        attempt++;
-                    } while (File.Exists(dest));
-                    counters[key] = n;
-
                     await Task.Run(() =>
                     {
-                        File.Copy(photo.Path, dest);
-                        // Aufnahmedatum nur schreiben, wenn es geändert wurde oder im Foto fehlte.
-                        DateTime? exifDate = (photo.DateEdited || !photo.HasExifDate) ? photo.DateTaken : null;
-                        ExifHelper.WriteGps(dest, lat, lon, exifDate);
+                        File.Copy(photo.Path, item.Dest);
+                        try
+                        {
+                            ExifHelper.WriteGps(item.Dest, item.Lat, item.Lon, item.WritesDate ? item.Date : null);
+                        }
+                        catch
+                        {
+                            // Keine halbfertige Kopie zurücklassen.
+                            try { File.Delete(item.Dest); } catch { /* egal */ }
+                            throw;
+                        }
                     });
 
-                    photo.Status = "→ " + Path.GetFileName(dest);
+                    photo.Status = "→ " + Path.GetFileName(item.Dest);
                     photo.StatusBrush = Brushes.SeaGreen;
+                    written.Add(new LogEntry(photo.Path, item.Dest, item.Date, item.Lat, item.Lon, item.State, item.Place));
                     ok++;
                 }
                 catch (Exception ex)
@@ -752,10 +1139,71 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (written.Count > 0) RunLog.RecordRun(written);
+        UpdateUndoButton();
+
         StatusText.Text = failed == 0
             ? $"{ok} Fotos getaggt und in {target} gespeichert. Die Originale blieben unverändert."
             : $"{ok} Fotos getaggt, {failed} mit Fehler.";
         ApplyButton.IsEnabled = true;
     }
-}
 
+    // ---------- Protokoll und Rückgängig ----------
+
+    private void UpdateUndoButton() => UndoButton.IsEnabled = RunLog.LoadLastRun().Any(File.Exists);
+
+    private void Undo_Click(object sender, RoutedEventArgs e)
+    {
+        var files = RunLog.LoadLastRun().Where(File.Exists).ToList();
+        if (files.Count == 0)
+        {
+            StatusText.Text = "Es gibt keinen Lauf zum Rückgängigmachen.";
+            UpdateUndoButton();
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            $"{files.Count} im letzten Lauf erstellte {(files.Count == 1 ? "Foto" : "Fotos")} in den Papierkorb verschieben?\n\n" +
+            "Die Originale im Quellordner bleiben unverändert.",
+            "Letzten Lauf rückgängig", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        var removed = new List<string>();
+        int failed = 0;
+        foreach (var f in files)
+        {
+            try
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(f,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                removed.Add(f);
+            }
+            catch
+            {
+                failed++;
+            }
+        }
+
+        RunLog.RecordUndo(removed);
+        if (failed == 0) RunLog.ClearLastRun();
+        foreach (var p in _photos.Where(p => p.Status.StartsWith("→", StringComparison.Ordinal))) ResetStatus(p);
+        UpdateUndoButton();
+        StatusText.Text = failed == 0
+            ? $"{removed.Count} {(removed.Count == 1 ? "Foto" : "Fotos")} in den Papierkorb verschoben."
+            : $"{removed.Count} Fotos in den Papierkorb verschoben, {failed} nicht möglich.";
+    }
+
+    private void OpenLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (!File.Exists(RunLog.LogPath)) { StatusText.Text = "Es gibt noch kein Protokoll."; return; }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(RunLog.LogPath) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Protokoll konnte nicht geöffnet werden: " + ex.Message;
+        }
+    }
+}

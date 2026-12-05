@@ -8,6 +8,8 @@ public class AppSettings
     public string LastSourceFolder { get; set; } = "";
     public string ArchiveFolder { get; set; } = "";
     public DateTime? LastDate { get; set; }
+    // Zeitfenster für "Nach Zeit zuordnen" in Minuten
+    public int TimeWindowMinutes { get; set; } = 30;
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
 
