@@ -519,7 +519,7 @@ public partial class MainWindow : Window
         RefreshSourcePins();
     }
 
-    private static BitmapSource? LoadThumb(string path) => LoadImage(path, 112);
+    private static BitmapSource? LoadThumb(string path) => LoadImage(path, 224);
 
     // Lädt ein Foto verkleinert und dreht es nach der EXIF-Ausrichtung (Handyfotos).
     private static BitmapSource? LoadImage(string path, int decodeWidth)

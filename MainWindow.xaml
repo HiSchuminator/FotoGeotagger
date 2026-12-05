@@ -11,7 +11,7 @@
             <DockPanel LastChildFill="True">
                 <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsChecked}" VerticalAlignment="Center"
                           Margin="0,0,8,0" Checked="Check_Changed" Unchecked="Check_Changed"/>
-                <Border DockPanel.Dock="Left" Width="56" Height="56" Background="#EEE" Margin="0,0,8,0">
+                <Border DockPanel.Dock="Left" Width="112" Height="84" Background="#EEE" Margin="0,0,10,0">
                     <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
                 </Border>
                 <StackPanel VerticalAlignment="Center">
@@ -23,21 +23,20 @@
 
         <!-- Ansicht "Mittel": Kacheln mit Namen -->
         <DataTemplate x:Key="TplTile1">
-            <StackPanel Width="112" ToolTip="{Binding Name}">
-                <Grid Height="84" Background="#EEE">
+            <StackPanel Width="84" ToolTip="{Binding Name}">
+                <Grid Height="63" Background="#EEE">
                     <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
                     <Border Height="4" VerticalAlignment="Bottom" Background="{Binding StatusBrush}"/>
                     <CheckBox IsChecked="{Binding IsChecked}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5"
                               Checked="Check_Changed" Unchecked="Check_Changed"/>
                 </Grid>
-                <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
-                <TextBlock Text="{Binding Status}" FontSize="10" TextTrimming="CharacterEllipsis" Foreground="{Binding StatusBrush}"/>
+                <TextBlock Text="{Binding Name}" FontSize="10" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
             </StackPanel>
         </DataTemplate>
 
         <!-- Ansicht "Klein" -->
         <DataTemplate x:Key="TplTile2">
-            <Grid Width="80" Height="60" Background="#EEE" ToolTip="{Binding Name}">
+            <Grid Width="60" Height="45" Background="#EEE" ToolTip="{Binding Name}">
                 <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
                 <Border Height="4" VerticalAlignment="Bottom" Background="{Binding StatusBrush}"/>
                 <CheckBox IsChecked="{Binding IsChecked}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="3"
@@ -47,13 +46,13 @@
 
         <!-- Ansicht "Mini" -->
         <DataTemplate x:Key="TplTile3">
-            <Grid Width="52" Height="40" Background="#EEE" ToolTip="{Binding Name}">
+            <Grid Width="40" Height="30" Background="#EEE" ToolTip="{Binding Name}">
                 <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
                 <Border Height="3" VerticalAlignment="Bottom" Background="{Binding StatusBrush}"/>
                 <CheckBox IsChecked="{Binding IsChecked}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2"
                           Checked="Check_Changed" Unchecked="Check_Changed">
                     <CheckBox.LayoutTransform>
-                        <ScaleTransform ScaleX="0.75" ScaleY="0.75"/>
+                        <ScaleTransform ScaleX="0.6" ScaleY="0.6"/>
                     </CheckBox.LayoutTransform>
                 </CheckBox>
             </Grid>
