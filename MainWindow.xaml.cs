@@ -22,6 +22,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitPreviewZoom();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.F1) { e.Handled = true; new HelpWindow(this).ShowDialog(); }
+        };
         PhotoList.ItemsSource = _photos;
         InitFormats();
         foreach (var key in HistoryKeys) FillHistory(key);
@@ -1193,6 +1197,8 @@ public partial class MainWindow : Window
             ? $"{removed.Count} {(removed.Count == 1 ? "Foto" : "Fotos")} in den Papierkorb verschoben."
             : $"{removed.Count} Fotos in den Papierkorb verschoben, {failed} nicht möglich.";
     }
+
+    private void Help_Click(object sender, RoutedEventArgs e) => new HelpWindow(this).ShowDialog();
 
     private void OpenLog_Click(object sender, RoutedEventArgs e)
     {

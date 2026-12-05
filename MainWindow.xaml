@@ -204,6 +204,8 @@
                 <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Letzten Lauf rückgängig" Margin="14,0,0,0"
                         IsEnabled="False" Click="Undo_Click"
                         ToolTip="Die im letzten Lauf erstellten Fotos in den Papierkorb verschieben (Originale bleiben unverändert)"/>
+                <Button DockPanel.Dock="Right" Content="Anleitung (F1)" Margin="14,0,0,0" Click="Help_Click"
+                        ToolTip="Bedienungsanleitung mit allen Funktionen"/>
                 <Button DockPanel.Dock="Right" Content="Protokoll" Margin="14,0,0,0" Click="OpenLog_Click"
                         ToolTip="Protokoll aller Läufe öffnen (CSV)"/>
                 <StackPanel VerticalAlignment="Center">

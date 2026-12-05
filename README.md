@@ -18,6 +18,7 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - Aufnahmedatum und Uhrzeit bearbeiten, letztes Datum wird gemerkt
 - Fotoliste mit Miniaturen, große Vorschau, Drehung nach EXIF-Ausrichtung
 - Start im maximierten Fenster
+- Eingebaute Bedienungsanleitung: Button "Anleitung (F1)" unten rechts oder Taste F1
 - Vorschaubild zoomen: Mausrad (bis 12-fach, um die Mausposition), Ziehen verschiebt, Doppelklick setzt zurück;
   beim Hineinzoomen wird das Foto in höherer Auflösung nachgeladen
 - Mehrfachauswahl in der Fotoliste (Shift/Strg, Leertaste setzt Haken), Rechtsklick-Menü zum Markieren
