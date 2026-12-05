@@ -7,7 +7,9 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 ## Funktionen
 
 - Quell- und Zielordner wählen oder per Copy und Paste einfügen, letzter Quellordner wird gemerkt
-- Namensformat, Standard: `YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX`
+- Namensformat, Standard: `YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX`; weitere Vorschläge in der Aufklappliste:
+  `YYYY-MM-DD_Bundesland_Ort_XXX` und `YYYY-MM-DD_Bundesland_Ort`. `XXX` ist eine automatische fortlaufende
+  Nummer (000, 001, …) je gleichem Namen, vorhandene Dateien werden übersprungen
 - Karte mit Berlin als Startansicht, Ortssuche, Button "Zum Pin", Button "Pin entfernen" (auch per Rechtsklick auf den Pin)
 - Alle Eingabefelder (Quell-, Ziel-, Archivordner, Namensformat, Bundesland, Ort, Suche) merken sich die zuletzt
   eingegebenen Werte und bieten sie über den Pfeil rechts im Feld zur Auswahl an (je Feld die letzten 15)
@@ -63,8 +65,8 @@ powershell -File installer\build.ps1
 ```
 
 Ergebnis: `installer\Output\FotoGeotagger-Setup.exe` (rund 70 MB, Installation pro Benutzer ohne Administratorrechte,
-Startmenü-Eintrag, optional Desktop-Symbol, Deinstallation über die Windows-Einstellungen). Die Setup-Datei gehört
-nicht ins Repository (zu groß, in `.gitignore`).
+Startmenü-Eintrag, optional Desktop-Symbol, Deinstallation über die Windows-Einstellungen). Die Setup-Datei liegt nicht
+im Quellcode (in `.gitignore`), sondern als Datei unter **Releases** des GitHub-Projekts zum Herunterladen.
 
 Der Ordner `Web` (Karte) muss neben der EXE liegen, er wird beim Veröffentlichen mitkopiert.
 

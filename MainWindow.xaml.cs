@@ -269,6 +269,15 @@ public partial class MainWindow : Window
     private static readonly string[] HistoryKeys = { "Source", "Target", "Pattern", "State", "Place", "Search", "Archive" };
     private bool _historyUpdating;
 
+    // Vorschläge für das Namensformat (stehen immer oben in der Aufklappliste).
+    // XXX = automatische fortlaufende Nummer je Datum/Bundesland/Ort, vorhandene Dateien werden übersprungen.
+    private static readonly string[] PatternPresets =
+    {
+        "YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX",
+        "YYYY-MM-DD_Bundesland_Ort_XXX",
+        "YYYY-MM-DD_Bundesland_Ort"
+    };
+
     private ComboBox HistoryBox(string key) => key switch
     {
         "Source" => SourceBox,
@@ -286,7 +295,12 @@ public partial class MainWindow : Window
         string keep = box.Text;
         _historyUpdating = true;
         box.Items.Clear();
-        foreach (var v in _settings.GetHistory(key)) box.Items.Add(v);
+        var shown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (key == "Pattern")
+            foreach (var preset in PatternPresets)
+                if (shown.Add(preset)) box.Items.Add(preset);
+        foreach (var v in _settings.GetHistory(key))
+            if (shown.Add(v)) box.Items.Add(v);
         box.Text = keep;
         _historyUpdating = false;
     }

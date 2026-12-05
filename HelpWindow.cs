@@ -29,6 +29,8 @@ public class HelpWindow : Window
         ("Namensformat", new[]
         {
             "• Standard: YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX, zum Beispiel 2024-06-15_143000_Hamburg_Hamburg_000.jpg.",
+            "• Über den Pfeil im Feld stehen drei Vorschläge zur Auswahl: …_HHMMSS_Bundesland_Ort_XXX, YYYY-MM-DD_Bundesland_Ort_XXX und YYYY-MM-DD_Bundesland_Ort (ohne Nummer). Darunter folgen die zuletzt benutzten Formate.",
+            "• XXX ist eine automatische fortlaufende Nummer (000, 001, 002 …). Sie zählt je gleichem Namen hoch, also zum Beispiel je Tag, Bundesland und Ort, und überspringt bereits vorhandene Dateien im Zielordner.",
             "• Platzhalter: YYYY Jahr, MM Monat, DD Tag, HHMMSS Uhrzeit (Stunde, Minute, Sekunde), Bundesland, Ort, XXX laufende Nummer.",
             "• Das Feld „Beispiel“ darunter zeigt sofort, wie ein Name aussehen wird.",
             "• Bei gleichen Namen hängt die App automatisch einen Zähler an, vorhandene Dateien werden nie überschrieben."
