@@ -160,7 +160,7 @@
                     </Grid>
                 </Border>
 
-                <StackPanel Grid.Row="7" Margin="0,8,0,0">
+                <StackPanel Grid.Row="4" Margin="0,0,0,8">
                     <TextBlock Text="Aufnahmedatum des gewählten Fotos" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Auf markierte" Margin="6,0,0,0" Click="DateToChecked_Click"
