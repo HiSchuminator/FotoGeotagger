@@ -5,3 +5,10 @@ Beispiel_2.jpg | Autor: Go Wild | https://unsplash.com/photos/V0yAek6BgGk
 Beispiel_3.jpg | Autor: Andrew Ridley | https://unsplash.com/photos/Kt5hRENuotI
 Beispiel_4.jpg | Autor: Andrew Coelho | https://unsplash.com/photos/VB-w_3dnyvI
 Beispiel_5.jpg | Autor: Christian Joudrey | https://unsplash.com/photos/mWRR1xj95hg
+
+Beispiel_TIF_1.tif | Autor: Paul Jarvis | https://unsplash.com/photos/Cm7oKel-X2Q
+Beispiel_TIF_2.tif | Autor: Paul Jarvis | https://unsplash.com/photos/NYDo21ssGao
+Beispiel_TIF_3.tif | Autor: Jerry Adney | https://unsplash.com/photos/_WiFMBRT7Aw
+Beispiel_PNG_1.png | Autor: Jeffrey Kam | https://unsplash.com/photos/Nzw3HHsNHYU
+Beispiel_PNG_2.png | Autor: Austin Neill | https://unsplash.com/photos/erTjj730fMk
+Beispiel_PNG_3.png | Autor: Oleg Chursin | https://unsplash.com/photos/IoCWq07GaG4
