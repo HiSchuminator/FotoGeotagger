@@ -1,4 +1,4 @@
-﻿Beispielbilder von Picsum (picsum.photos). Fotos von Unsplash, Unsplash-Lizenz: frei verwendbar, auch kommerziell.
+Beispielbilder von Picsum (picsum.photos). Fotos von Unsplash, Unsplash-Lizenz: frei verwendbar, auch kommerziell.
 
 Beispiel_1.jpg | Autor: Paul Jarvis | https://unsplash.com/photos/6J--NXulQCs
 Beispiel_2.jpg | Autor: Go Wild | https://unsplash.com/photos/V0yAek6BgGk
@@ -12,3 +12,7 @@ Beispiel_TIF_3.tif | Autor: Jerry Adney | https://unsplash.com/photos/_WiFMBRT7A
 Beispiel_PNG_1.png | Autor: Jeffrey Kam | https://unsplash.com/photos/Nzw3HHsNHYU
 Beispiel_PNG_2.png | Autor: Austin Neill | https://unsplash.com/photos/erTjj730fMk
 Beispiel_PNG_3.png | Autor: Oleg Chursin | https://unsplash.com/photos/IoCWq07GaG4
+
+Beispiel_GPS_1_Hamburg.jpg | Autor: Alexey Topolyanskiy | https://unsplash.com/photos/-oWyJoSqBRM | GPS-Daten (53.5413, 9.9841) und Aufnahmedatum nachtraeglich eingetragen
+Beispiel_GPS_2_Berlin.jpg | Autor: Wolfgang Lutz | https://unsplash.com/photos/yOujaSETXlo | GPS-Daten (52.5163, 13.3777) und Aufnahmedatum nachtraeglich eingetragen
+Beispiel_GPS_3_Muenchen.jpg | Autor: Rachel Davis | https://unsplash.com/photos/tn2rBnvIl9I | GPS-Daten (48.1374, 11.5755) und Aufnahmedatum nachtraeglich eingetragen

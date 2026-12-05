@@ -39,7 +39,9 @@ Der Ordner `Web` (Karte) muss neben der EXE liegen, er wird beim Veröffentliche
 
 ## Beispielbilder
 
-Der Ordner `Beispielbilder` enthält fünf Fotos zum Ausprobieren (Unsplash-Lizenz, Autoren in `QUELLEN.txt`).
+Der Ordner `Beispielbilder` enthält Fotos zum Ausprobieren in JPG, TIFF und PNG (Unsplash-Lizenz, Autoren in `QUELLEN.txt`).
+Die drei Dateien `Beispiel_GPS_*.jpg` haben bereits GPS-Daten und ein Aufnahmedatum. Beides wurde nachträglich
+eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 
 ## Hinweise
 
