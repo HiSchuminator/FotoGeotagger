@@ -32,6 +32,9 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - Vorschau vor dem Schreiben: Tabelle mit neuem Namen, Datum, Ort und Koordinaten, erst "Jetzt schreiben" legt Dateien an
 - Option "Originale umbenennen und überschreiben (keine Kopie)": taggt und benennt die Originale direkt um, mit roter
   Warnung, Rückfrage und Arbeitskopie (bei Fehlern bleibt das Original unverändert). Nicht rückgängig zu machen.
+- Beim Überschreiben der Originale optional ohne Umbenennen (Name bleibt, nur Ort und Datum werden eingetragen)
+- Filter "Nur Fotos ohne GPS anzeigen"
+- Roter Archiv-Pin: Popup mit kleinem Vorschaubild eines Beispielfotos
 - Moderne, abgerundete Buttons; Protokoll und Anleitung dezent ohne Rahmen
 - Fotoliste in eigener Spalte, Spaltenbreiten verschiebbar; Ansicht umschaltbar (Groß, Mittel, Klein, Mini) für mehr Fotos auf einmal
 - Option "Dateidatum auf Aufnahmedatum setzen" (Änderungs- und Erstelldatum der geschriebenen Dateien)

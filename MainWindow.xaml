@@ -112,6 +112,10 @@
                               ToolTip="Statt einer Kopie im Zielordner werden die Originalfotos selbst getaggt und umbenannt. Das lässt sich nicht rückgängig machen.">
                         <TextBlock Text="Originale umbenennen und überschreiben (keine Kopie)" TextWrapping="Wrap"/>
                     </CheckBox>
+                    <CheckBox x:Name="RenameBox" Margin="22,6,0,0" IsChecked="True" Visibility="Collapsed" Click="Rename_Click"
+                              ToolTip="Aus: Die Originale behalten ihren Dateinamen, es werden nur Ort und Datum eingetragen. An: Sie werden zusätzlich nach dem Namensformat umbenannt.">
+                        <TextBlock Text="Dabei nach Namensformat umbenennen" TextWrapping="Wrap"/>
+                    </CheckBox>
                     <CheckBox x:Name="FileDateBox" Margin="0,6,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
                               ToolTip="Setzt Änderungs- und Erstelldatum der geschriebenen Dateien auf das Aufnahmedatum, damit die Sortierung im Explorer stimmt.">
                         <TextBlock Text="Dateidatum auf Aufnahmedatum setzen" TextWrapping="Wrap"/>
@@ -189,6 +193,9 @@
                         <CheckBox x:Name="FmtTiff" Content="TIFF" Margin="0,0,12,0" Click="Fmt_Click"/>
                         <CheckBox x:Name="FmtPng" Content="PNG" Click="Fmt_Click"/>
                     </WrapPanel>
+                    <CheckBox x:Name="NoGpsOnlyBox" Margin="0,0,0,6" Checked="NoGpsOnly_Click" Unchecked="NoGpsOnly_Click"
+                              Content="Nur Fotos ohne GPS anzeigen"
+                              ToolTip="Blendet alle Fotos aus, die bereits einen Standort haben"/>
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Accent}" Cursor="Hand"
                                    Text="Alle wählen" MouseLeftButtonUp="SelectAll_Click"/>

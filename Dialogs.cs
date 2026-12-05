@@ -66,8 +66,8 @@ public class PlanWindow : Window
         var head = new TextBlock
         {
             Text = overwrite
-                ? $"ACHTUNG: {rows.Count} {(rows.Count == 1 ? "Originalfoto wird" : "Originalfotos werden")} direkt umbenannt und mit Ort und " +
-                  "Datum überschrieben. Es entsteht keine Kopie, das lässt sich nicht rückgängig machen."
+                ? $"ACHTUNG: {rows.Count} {(rows.Count == 1 ? "Originalfoto wird" : "Originalfotos werden")} direkt mit Ort und " +
+                  "Datum überschrieben (und, wo ein neuer Name angezeigt wird, umbenannt). Es entsteht keine Kopie, das lässt sich nicht rückgängig machen."
                 : $"{rows.Count} {(rows.Count == 1 ? "Foto wird" : "Fotos werden")} nach „{target}“ kopiert und dort mit Ort und " +
                   "Datum versehen. Die Originale bleiben unverändert.",
             Foreground = overwrite ? Brushes.Firebrick : Brushes.Black,

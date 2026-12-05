@@ -40,6 +40,7 @@ public class HelpWindow : Window
             "• Die Fotoliste hat eine eigene Spalte zwischen Funktionen und Karte. Die Trennlinien links und rechts davon lassen sich mit der Maus verschieben.",
             "• „Ansicht“ stellt die Größe um: Groß (Liste mit Namen), Mittel, Klein und Mini (Kacheln, damit viele Fotos auf einmal sichtbar sind). Die Wahl wird gemerkt.",
             "• Bei den Kacheln zeigt der Streifen unten das GPS an: grün = GPS vorhanden. Den Namen sieht man per Mauszeiger.",
+            "• „Nur Fotos ohne GPS anzeigen“ blendet alle Fotos aus, die schon einen Standort haben. Die Zahl über der Liste zeigt dann zum Beispiel „2 von 3“.",
             "• Die Haken über der Liste blenden JPG, TIFF und PNG ein oder aus. HEIC, GIF und BMP werden nicht unterstützt.",
             "• Haken setzen: Klick auf das Kästchen, „Alle wählen“, oder mit Leertaste für alle ausgewählten Zeilen.",
             "• Mehrfachauswahl: Shift-Klick wählt einen Bereich, Strg-Klick einzelne Fotos.",
@@ -55,6 +56,7 @@ public class HelpWindow : Window
         }),
         ("Karte und Pin", new[]
         {
+            "• Farben der Pins: Blau = dein gesetzter Pin (hier landen die Fotos). Rot = besuchte Orte aus dem Archiv (bereits getaggte Fotos). Grün = Fotos im Quellordner, die schon GPS haben.",
             "• Klick auf die Karte setzt den Pin. Den Pin kannst du ziehen, um ihn zu verschieben.",
             "• „Pin entfernen“ oder Rechtsklick auf den Pin löscht ihn wieder.",
             "• „★ Favoriten“: Häufige Orte speichern und später per Klick als Pin setzen. Im Menü: Favorit wählen, „Aktuellen Pin als Favorit speichern …“ oder „Favorit löschen“.",
@@ -64,7 +66,9 @@ public class HelpWindow : Window
         }),
         ("Besuchte Orte und Fotos im Quellordner", new[]
         {
+            "• Roter Pin = ein Ort, an dem du schon Fotos getaggt hast („besuchter Ort“). Sie zeigen auf einen Blick, wo du schon überall warst.",
             "• „Archiv wählen …“: Ordner mit bereits getaggten Fotos einlesen. Ihre Orte erscheinen als rote Pins, nahe Orte als Cluster mit Anzahl.",
+            "• Klick auf einen roten Pin zeigt Ort, Anzahl der Fotos und ein kleines Vorschaubild eines Beispielfotos.",
             "• „Neu einlesen“ liest nur neue Fotos nach. Der Stand wird gespeichert.",
             "• Klick auf einen roten Pin zeigt Ort und Anzahl Fotos. „Diesen Ort übernehmen“ setzt ihn als Arbeits-Pin.",
             "• Grüne Pins zeigen die Fotos mit GPS im Quellordner. Klick auf einen grünen Pin wählt das Foto in der Liste.",
@@ -89,6 +93,7 @@ public class HelpWindow : Window
             "• Option „Dateidatum auf Aufnahmedatum setzen“: Änderungs- und Erstelldatum der geschriebenen Dateien werden auf das Aufnahmedatum gesetzt, damit die Sortierung im Explorer stimmt. Die Einstellung wird gemerkt.",
             "• Geschrieben werden GPS-Position und gegebenenfalls das Aufnahmedatum (EXIF). Die Originale bleiben unverändert.",
             "• Option „Originale umbenennen und überschreiben (keine Kopie)“ (unter dem Zielordner): Die Originalfotos werden selbst getaggt und umbenannt, der Zielordner wird nicht benutzt.",
+            "   Darunter erscheint „Dabei nach Namensformat umbenennen“: Ist es aus, behalten die Originale ihren Dateinamen und bekommen nur Ort und Datum eingetragen.",
             "   Das lässt sich nicht rückgängig machen. Vorher gibt es eine rote Warnung in der Vorschau und eine zusätzliche Rückfrage. Gesperrte Dateien bleiben unverändert.",
             "   Das Häkchen ist beim Start immer ausgeschaltet. Im Protokoll steht der Vorgang als „original_ueberschrieben“.",
             "• „Protokoll“ öffnet protokoll.csv mit allen Läufen und Rückgängig-Aktionen.",

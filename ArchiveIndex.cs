@@ -107,7 +107,7 @@ public static class ArchiveIndex
         return new ScanResult(result.ToList(), read, forceFull || read > 0 || removed > 0);
     }
 
-    // Fotos am (fast) gleichen Ort zu einem Punkt zusammenfassen: [lat, lon, Anzahl, Beispielordner, Beispieldatei]
+    // Fotos am (fast) gleichen Ort zu einem Punkt zusammenfassen: [lat, lon, Anzahl, Beispielordner, Beispieldatei, Beispielpfad]
     public static List<object[]> ToPoints(IEnumerable<ArchiveEntry> entries) =>
         entries.Where(e => e.G)
             .GroupBy(e => (Math.Round(e.La, 4), Math.Round(e.Lo, 4)))
@@ -117,7 +117,8 @@ public static class ArchiveIndex
                 Math.Round(g.Average(x => x.Lo), 5),
                 g.Count(),
                 Path.GetFileName(Path.GetDirectoryName(g.First().P)) ?? "",
-                Path.GetFileName(g.First().P)
+                Path.GetFileName(g.First().P),
+                g.First().P
             })
             .ToList();
 }

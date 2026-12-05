@@ -1,9 +1,9 @@
-; Inno-Setup-Skript für Foto-Geotagger.
+﻿; Inno-Setup-Skript für Foto-Geotagger.
 ; Voraussetzung: vorher "dotnet publish ... -o publish" ausführen (siehe README), dann installer\build.ps1 starten.
 ; Installiert pro Benutzer (ohne Administratorrechte) nach %LOCALAPPDATA%\Programs\Foto-Geotagger.
 
 #define AppName "Foto-Geotagger"
-#define AppVersion "1.1"
+#define AppVersion "1.2"
 #define AppExe "FotoGeotagger.exe"
 
 [Setup]

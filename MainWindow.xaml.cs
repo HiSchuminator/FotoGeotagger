@@ -215,6 +215,9 @@ public partial class MainWindow : Window
                     }
                     break;
                 }
+            case "thumb":
+                _ = SendThumbAsync(root.GetProperty("path").GetString() ?? "");
+                break;
             case "cleared":
                 _lat = _lon = null;
                 CoordText.Text = "";
@@ -228,6 +231,31 @@ public partial class MainWindow : Window
             case "error":
                 StatusText.Text = root.GetProperty("message").GetString() ?? "";
                 break;
+        }
+    }
+
+    // Erzeugt ein kleines JPEG des Archivfotos für das Karten-Popup und schickt es als data-URL zurück.
+    private async Task SendThumbAsync(string path)
+    {
+        if (path.Length == 0 || !ImageFormats.IsSupported(path) || !File.Exists(path)) return;
+        try
+        {
+            string? data = await Task.Run(() =>
+            {
+                var bmp = LoadImage(path, 400);
+                if (bmp == null) return null;
+                var enc = new JpegBitmapEncoder { QualityLevel = 80 };
+                enc.Frames.Add(BitmapFrame.Create(bmp));
+                using var ms = new MemoryStream();
+                enc.Save(ms);
+                return "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray());
+            });
+            if (data == null) return;
+            Map.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "thumbResult", path, data }));
+        }
+        catch
+        {
+            // Popup bleibt ohne Vorschaubild
         }
     }
 
@@ -359,7 +387,18 @@ public partial class MainWindow : Window
         _updatingFmt = false;
     }
 
-    private bool IsVisible(PhotoItem p) => ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g);
+    private bool _noGpsOnly;
+
+    private bool IsVisible(PhotoItem p) =>
+        ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g) && (!_noGpsOnly || !p.HasGps);
+
+    private void NoGpsOnly_Click(object sender, RoutedEventArgs e)
+    {
+        _noGpsOnly = NoGpsOnlyBox.IsChecked == true;
+        CollectionViewSource.GetDefaultView(_photos).Refresh();
+        UpdateCount();
+        UpdateExample();
+    }
 
     private IEnumerable<PhotoItem> Visible => _photos.Where(IsVisible);
 
@@ -1001,9 +1040,9 @@ public partial class MainWindow : Window
 
         int checkedCount = Visible.Count(p => p.IsChecked);
         string what = checkedCount > 0 ? $"{checkedCount} {(checkedCount == 1 ? "Foto" : "Fotos")}" : "Fotos";
-        ApplyButton.Content = OverwriteBox.IsChecked == true
-            ? $"{what} umbenennen und überschreiben"
-            : $"Standort auf {what} anwenden";
+        ApplyButton.Content = OverwriteBox.IsChecked != true ? $"Standort auf {what} anwenden"
+            : RenameBox.IsChecked == true ? $"{what} umbenennen und überschreiben"
+            : $"{what} direkt taggen (Name bleibt)";
     }
 
     // ---------- Anwenden ----------
@@ -1012,7 +1051,8 @@ public partial class MainWindow : Window
                                    DateTime Date, bool WritesDate);
 
     // Legt fest, welches Foto unter welchem Namen mit welchem Ort entsteht. Schreibt noch nichts.
-    private async Task<List<PlanItem>> BuildPlanAsync(List<PhotoItem> selected, string target, string pattern, bool overwrite)
+    private async Task<List<PlanItem>> BuildPlanAsync(List<PhotoItem> selected, string target, string pattern, bool overwrite,
+                                                      bool rename = true)
     {
         var plan = new List<PlanItem>();
         var counters = new Dictionary<string, int>();
@@ -1040,6 +1080,15 @@ public partial class MainWindow : Window
                 lat = _lat!.Value; lon = _lon!.Value;
                 state = StateBox.Text;
                 place = PlaceBox.Text;
+            }
+
+            if (overwrite && !rename)
+            {
+                // Nur taggen: Originale behalten ihren Namen und Ort im Ordner.
+                reserved.Add(photo.Path);
+                plan.Add(new PlanItem(photo, photo.Path, lat, lon, state, place, photo.DateTaken,
+                                      photo.DateEdited || !photo.HasExifDate));
+                continue;
             }
 
             string ext = Path.GetExtension(photo.Path).ToLowerInvariant();
@@ -1094,7 +1143,7 @@ public partial class MainWindow : Window
         List<PlanItem> plan;
         try
         {
-            plan = await BuildPlanAsync(selected, target, pattern, overwrite);
+            plan = await BuildPlanAsync(selected, target, pattern, overwrite, RenameBox.IsChecked == true);
         }
         catch (Exception ex)
         {
@@ -1124,7 +1173,7 @@ public partial class MainWindow : Window
         if (overwrite)
         {
             var sure = MessageBox.Show(this,
-                $"{plan.Count} {(plan.Count == 1 ? "Originalfoto wird" : "Originalfotos werden")} umbenannt und mit dem neuen Ort " +
+                $"{plan.Count} {(plan.Count == 1 ? "Originalfoto wird" : "Originalfotos werden")} {(RenameBox.IsChecked == true ? "umbenannt und " : "")}mit dem neuen Ort " +
                 "überschrieben.\n\nDas lässt sich nicht rückgängig machen und es bleibt keine Kopie mit dem alten Zustand.\n\nFortfahren?",
                 "Originale überschreiben", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (sure != MessageBoxResult.Yes)
@@ -1240,8 +1289,8 @@ public partial class MainWindow : Window
             // Namen und Pfade haben sich geändert: Liste neu einlesen.
             if (!string.IsNullOrEmpty(_loadedSource) && Directory.Exists(_loadedSource)) await LoadPhotosAsync(_loadedSource);
             StatusText.Text = failed == 0
-                ? $"{ok} Originalfotos getaggt und umbenannt."
-                : $"{ok} Originalfotos getaggt und umbenannt, {failed} mit Fehler (diese blieben unverändert).";
+                ? $"{ok} Originalfotos getaggt{(RenameBox.IsChecked == true ? " und umbenannt" : "")}."
+                : $"{ok} Originalfotos getaggt, {failed} mit Fehler (diese blieben unverändert).";
             ApplyButton.IsEnabled = true;
             return;
         }
@@ -1286,6 +1335,8 @@ public partial class MainWindow : Window
             b.BorderBrush = on ? (Brush)FindResource("Accent") : new SolidColorBrush(Color.FromRgb(0xCF, 0xD4, 0xDA));
         }
     }
+
+    private void Rename_Click(object sender, RoutedEventArgs e) => UpdateExample();
 
     private void FileDate_Changed(object sender, RoutedEventArgs e)
     {
@@ -1361,6 +1412,7 @@ public partial class MainWindow : Window
     {
         bool on = OverwriteBox.IsChecked == true;
         TargetBox.IsEnabled = on == false;
+        RenameBox.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         UpdateExample();
     }
 

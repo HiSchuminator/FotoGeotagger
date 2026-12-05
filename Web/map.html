@@ -86,7 +86,10 @@
   function popupHtml(p, place) {
     var title = place ? esc([place.city, place.state].filter(Boolean).join(', ')) : 'Ort wird ermittelt …';
     var n = p[2] + (p[2] === 1 ? ' Foto' : ' Fotos');
-    return '<b>' + title + '</b><br>' + n + '<br><span style="color:#666">z. B. ' + esc(p[3]) + ' / ' + esc(p[4]) + '</span>' +
+    var img = thumbCache[p[5]]
+      ? '<img src="' + thumbCache[p[5]] + '" style="display:block;max-width:200px;max-height:150px;margin:6px 0;border-radius:4px;border:1px solid #ddd">'
+      : '';
+    return '<b>' + title + '</b><br>' + n + (img || '<br>') + '<span style="color:#666">z. B. ' + esc(p[3]) + ' / ' + esc(p[4]) + '</span>' +
       '<br><button class="popup-btn" onclick="useArchivePlace(' + p[0] + ',' + p[1] + ')">Diesen Ort übernehmen</button>';
   }
 
@@ -119,10 +122,16 @@
     if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15 });
   };
 
+  // Kleines Vorschaubild des Beispielfotos (liefert die App als data-URL)
+  var thumbCache = {};
+  var currentInfo = null;
+
   async function openInfo(m, p) {
     var key = p[0].toFixed(3) + ',' + p[1].toFixed(3);
+    currentInfo = { m: m, p: p, key: key };
     m.setPopupContent(popupHtml(p, placeCache[key]));
     m.openPopup();
+    if (p[5] && !thumbCache[p[5]]) post({ type: 'thumb', path: p[5] });
     if (!placeCache[key]) {
       try {
         placeCache[key] = await geocode(p[0], p[1]);
@@ -147,6 +156,11 @@
   window.chrome.webview.addEventListener('message', function (e) {
     if (e.data && e.data.type === 'archive') showArchive(e.data.points || []);
     if (e.data && e.data.type === 'source') showSource(e.data.points || []);
+    if (e.data && e.data.type === 'thumbResult' && e.data.data) {
+      thumbCache[e.data.path] = e.data.data;
+      if (currentInfo && currentInfo.p[5] === e.data.path && currentInfo.m.isPopupOpen())
+        currentInfo.m.setPopupContent(popupHtml(currentInfo.p, placeCache[currentInfo.key]));
+    }
   });
 
   // Umschalter für Kartenstil und Ebenen (Besuchte Orte, Fotos im Quellordner)
