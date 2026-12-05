@@ -223,8 +223,9 @@
                 <ListBox Grid.Row="1" x:Name="PhotoList" BorderBrush="{StaticResource Line}"
                          SelectionMode="Extended" KeyDown="PhotoList_KeyDown"
                          SelectionChanged="PhotoList_SelectionChanged"
+                         PreviewMouseLeftButtonDown="PhotoList_MouseDown" PreviewMouseMove="PhotoList_MouseMove"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ToolTip="Umschalt/Strg + Klick wählt mehrere Fotos, Leertaste markiert sie, Rechtsklick öffnet weitere Aktionen">
+                         ToolTip="Umschalt/Strg + Klick wählt mehrere Fotos, Leertaste markiert sie, Foto auf die Karte ziehen setzt den Pin, Rechtsklick öffnet weitere Aktionen">
                     <ListBox.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="Ausgewählte markieren" Click="MarkSelected_Click"/>

@@ -58,6 +58,7 @@ public class HelpWindow : Window
         {
             "• Farben der Pins: Blau = dein gesetzter Pin (hier landen die Fotos). Rot = besuchte Orte aus dem Archiv (bereits getaggte Fotos). Grün = Fotos im Quellordner, die schon GPS haben.",
             "• Klick auf die Karte setzt den Pin. Den Pin kannst du ziehen, um ihn zu verschieben.",
+            "• Foto auf die Karte ziehen: Ein Foto aus der Fotoliste mit gedrückter Maustaste auf die Karte ziehen und loslassen. Der Pin wird genau dort gesetzt, Bundesland und Ort werden ausgefüllt.",
             "• „Pin entfernen“ oder Rechtsklick auf den Pin löscht ihn wieder.",
             "• „★ Favoriten“: Häufige Orte speichern und später per Klick als Pin setzen. Im Menü: Favorit wählen, „Aktuellen Pin als Favorit speichern …“ oder „Favorit löschen“.",
             "• „Zum Pin“ zoomt auf den Pin, ohne Pin auf die Startansicht (Berlin).",

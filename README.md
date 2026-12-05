@@ -38,6 +38,7 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - Moderne, abgerundete Buttons; Protokoll und Anleitung dezent ohne Rahmen
 - Fotoliste in eigener Spalte, Spaltenbreiten verschiebbar; Ansicht umschaltbar (Groß, Mittel, Klein, Mini) für mehr Fotos auf einmal
 - Option "Dateidatum auf Aufnahmedatum setzen" (Änderungs- und Erstelldatum der geschriebenen Dateien)
+- Foto aus der Liste per Drag & Drop auf die Karte ziehen setzt den Pin an der Fallposition
 - Favoriten: häufige Orte speichern, per Klick als Pin setzen, löschen (Button "★ Favoriten")
 - Protokoll (`protokoll.csv`) und "Letzten Lauf rückgängig" (erzeugte Fotos landen im Papierkorb)
 - Grüne Pins zeigen die Fotos mit GPS im Quellordner, "Alle Orte" zoomt auf rote und grüne Pins

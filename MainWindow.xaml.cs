@@ -754,6 +754,45 @@ public partial class MainWindow : Window
 
     // ---------- Mehrfachauswahl, Drag & Drop ----------
 
+    // ---------- Foto auf die Karte ziehen: setzt den Pin ----------
+
+    private Point _dragStart;
+    private bool _dragCandidate;
+
+    private void PhotoList_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        // Nur Ziehen vom Foto selbst, nicht vom Haken oder der Bildlaufleiste
+        _dragCandidate = e.OriginalSource is DependencyObject d
+            && !IsInside<System.Windows.Controls.Primitives.ButtonBase>(d)
+            && !IsInside<System.Windows.Controls.Primitives.ScrollBar>(d)
+            && IsInside<ListBoxItem>(d);
+        _dragStart = e.GetPosition(null);
+    }
+
+    private static bool IsInside<T>(DependencyObject d) where T : DependencyObject
+    {
+        while (d != null)
+        {
+            if (d is T) return true;
+            d = d is Visual || d is System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(d)
+                : LogicalTreeHelper.GetParent(d);
+        }
+        return false;
+    }
+
+    private void PhotoList_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_dragCandidate || e.LeftButton != MouseButtonState.Pressed) return;
+        var pos = e.GetPosition(null);
+        if (Math.Abs(pos.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(pos.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        _dragCandidate = false;
+        // Die Karte (WebView2) nimmt den Drop selbst entgegen; die Marke im Text erkennt dort das Skript.
+        DragDrop.DoDragDrop(PhotoList, new DataObject(DataFormats.Text, "FotoGeotaggerPhoto"), DragDropEffects.Copy);
+    }
+
     private void Window_DragOver(object sender, DragEventArgs e)
     {
         e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;

@@ -191,6 +191,40 @@
     map.setView([lat, lon], Math.max(map.getZoom(), 13));
   };
 
+  // Ein Foto wurde aus der App auf die Karte gezogen: Pin an der Fallposition setzen (x, y in Bildpunkten der Karte).
+  window.dropAt = function (x, y) {
+    var ll = map.containerPointToLatLng([x, y]);
+    setPoint(ll.lat, ll.lng, true);
+  };
+
+  // Foto aus der App-Liste auf die Karte ziehen: Pin an der Fallposition setzen
+  var dropHint = document.createElement('div');
+  dropHint.textContent = 'Hier loslassen, um den Pin zu setzen';
+  dropHint.style.cssText = 'display:none;position:absolute;inset:0;z-index:2000;pointer-events:none;' +
+    'background:rgba(24,95,165,.22);border:3px solid #185FA5;box-sizing:border-box;' +
+    'align-items:center;justify-content:center;font:600 18px "Segoe UI",sans-serif;color:#185FA5';
+  document.body.appendChild(dropHint);
+  var dragDepth = 0;
+  function isPhotoDrag(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'text/plain') >= 0; }
+  document.addEventListener('dragenter', function (e) {
+    if (!isPhotoDrag(e)) return;
+    e.preventDefault(); dragDepth++; dropHint.style.display = 'flex';
+  });
+  document.addEventListener('dragover', function (e) {
+    if (!isPhotoDrag(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  });
+  document.addEventListener('dragleave', function () {
+    if (--dragDepth <= 0) { dragDepth = 0; dropHint.style.display = 'none'; }
+  });
+  document.addEventListener('drop', function (e) {
+    dragDepth = 0; dropHint.style.display = 'none';
+    if (!isPhotoDrag(e) || e.dataTransfer.getData('text/plain') !== 'FotoGeotaggerPhoto') return;
+    e.preventDefault();
+    var r = map.getContainer().getBoundingClientRect();
+    window.dropAt(e.clientX - r.left, e.clientY - r.top);
+  });
+
   window.removeMarker = function () {
     if (!marker) return;
     map.removeLayer(marker);
