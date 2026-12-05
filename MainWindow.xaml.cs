@@ -42,7 +42,7 @@ public partial class MainWindow : Window
 
     private async void ArchiveBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Archivordner mit den getaggten Fotos wÃ¤hlen" };
+        var dlg = new OpenFolderDialog { Title = "Archivordner mit den getaggten Fotos wählen" };
         string start = NormalizePath(ArchiveBox.Text);
         if (Directory.Exists(start)) dlg.InitialDirectory = start;
         if (dlg.ShowDialog(this) != true) return;
@@ -99,16 +99,16 @@ public partial class MainWindow : Window
             if (cached.Count > 0)
             {
                 ShowArchive(cached);
-                ArchiveStatus.Text = "Gespeicherter Stand geladen, prÃ¼fe auf neue Fotos â€¦";
+                ArchiveStatus.Text = "Gespeicherter Stand geladen, prüfe auf neue Fotos …";
             }
             else
             {
-                ArchiveStatus.Text = "Lese Archiv ein â€¦";
+                ArchiveStatus.Text = "Lese Archiv ein …";
             }
 
             var progress = new Progress<int>(n =>
             {
-                if (!cts.IsCancellationRequested) ArchiveStatus.Text = $"Lese Archiv ein â€¦ {n} Fotos geprÃ¼ft";
+                if (!cts.IsCancellationRequested) ArchiveStatus.Text = $"Lese Archiv ein … {n} Fotos geprüft";
             });
 
             var res = await Task.Run(() => ArchiveIndex.Scan(folder, cached, force, progress, cts.Token), cts.Token);
@@ -141,7 +141,7 @@ public partial class MainWindow : Window
         Map.CoreWebView2.PostWebMessageAsJson(json);
     }
 
-    // Zuletzt benutzten Bilderordner wieder Ã¶ffnen, falls er noch existiert.
+    // Zuletzt benutzten Bilderordner wieder öffnen, falls er noch existiert.
     private void RestoreLastSource()
     {
         string last = _settings.LastSourceFolder;
@@ -293,11 +293,11 @@ public partial class MainWindow : Window
 
     private async void BrowseSource_Click(object sender, RoutedEventArgs e)
     {
-        // Foto-Dialog statt Ordner-Dialog: Er zeigt die Bilder (Ansicht: GroÃŸe Symbole = Vorschau),
-        // Ã¼bernommen wird der Ordner des gewÃ¤hlten Fotos.
+        // Foto-Dialog statt Ordner-Dialog: Er zeigt die Bilder (Ansicht: Große Symbole = Vorschau),
+        // übernommen wird der Ordner des gewählten Fotos.
         var dlg = new OpenFileDialog
         {
-            Title = "Ein Foto im Quellordner wÃ¤hlen â€“ der Ordner wird Ã¼bernommen",
+            Title = "Ein Foto im Quellordner wählen – der Ordner wird übernommen",
             Filter = "Fotos (JPG, TIFF, PNG)|*.jpg;*.jpeg;*.tif;*.tiff;*.png|Alle Dateien (*.*)|*.*",
             CheckFileExists = true
         };
@@ -308,7 +308,7 @@ public partial class MainWindow : Window
         await TryLoadSourceAsync();
     }
 
-    // Pfad per Eintippen oder EinfÃ¼gen (Strg+V, auch aus dem Explorer)
+    // Pfad per Eintippen oder Einfügen (Strg+V, auch aus dem Explorer)
 
     private string _loadedSource = "";
 
@@ -321,7 +321,7 @@ public partial class MainWindow : Window
 
     private void Source_Pasting(object sender, DataObjectPastingEventArgs e)
     {
-        // Nach dem EinfÃ¼gen steht der Text erst im nÃ¤chsten Schritt im Feld.
+        // Nach dem Einfügen steht der Text erst im nächsten Schritt im Feld.
         Dispatcher.BeginInvoke(new Action(async () => await TryLoadSourceAsync()),
             System.Windows.Threading.DispatcherPriority.Background);
     }
@@ -352,7 +352,7 @@ public partial class MainWindow : Window
         await LoadPhotosAsync(p);
     }
 
-    // Entfernt AnfÃ¼hrungszeichen ("Als Pfad kopieren"), wandelt file:///-Adressen und
+    // Entfernt Anführungszeichen ("Als Pfad kopieren"), wandelt file:///-Adressen und
     // Umgebungsvariablen um und nimmt bei einer Datei deren Ordner.
     private static string NormalizePath(string raw)
     {
@@ -367,14 +367,14 @@ public partial class MainWindow : Window
 
     private void BrowseTarget_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Zielordner wÃ¤hlen" };
+        var dlg = new OpenFolderDialog { Title = "Zielordner wählen" };
         if (dlg.ShowDialog(this) == true) TargetBox.Text = dlg.FolderName;
     }
 
     private async Task LoadPhotosAsync(string folder)
     {
         _photos.Clear();
-        StatusText.Text = "Fotos werden gelesen â€¦";
+        StatusText.Text = "Fotos werden gelesen …";
 
         var files = Directory.EnumerateFiles(folder)
             .Where(ImageFormats.IsSupported)
@@ -419,7 +419,7 @@ public partial class MainWindow : Window
 
     private static BitmapSource? LoadThumb(string path) => LoadImage(path, 112);
 
-    // LÃ¤dt ein Foto verkleinert und dreht es nach der EXIF-Ausrichtung (Handyfotos).
+    // Lädt ein Foto verkleinert und dreht es nach der EXIF-Ausrichtung (Handyfotos).
     private static BitmapSource? LoadImage(string path, int decodeWidth)
     {
         try
@@ -436,7 +436,7 @@ public partial class MainWindow : Window
             }
             catch
             {
-                // Keine Ausrichtung lesbar: Foto unverÃ¤ndert anzeigen.
+                // Keine Ausrichtung lesbar: Foto unverändert anzeigen.
             }
 
             var bmp = new BitmapImage();
@@ -487,7 +487,7 @@ public partial class MainWindow : Window
         _updatingDate = false;
     }
 
-    // Datum und Uhrzeit aus den Feldern; null, wenn eines ungÃ¼ltig ist.
+    // Datum und Uhrzeit aus den Feldern; null, wenn eines ungültig ist.
     private DateTime? ReadDateFields()
     {
         if (DatePick.SelectedDate is not DateTime d) return null;
@@ -504,7 +504,7 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
-    // Ã„nderung gilt fÃ¼r das gewÃ¤hlte Foto; das Datum wird gemerkt.
+    // Änderung gilt für das gewählte Foto; das Datum wird gemerkt.
     private void ApplyDateToSelected()
     {
         if (_updatingDate) return;
@@ -542,7 +542,7 @@ public partial class MainWindow : Window
         foreach (var p in targets) { p.DateTaken = value.Value; p.DateEdited = true; }
         RememberDate(value.Value);
         UpdateExample();
-        StatusText.Text = $"Datum {value.Value:dd.MM.yyyy HH:mm:ss} fÃ¼r {targets.Count} markierte Fotos gesetzt.";
+        StatusText.Text = $"Datum {value.Value:dd.MM.yyyy HH:mm:ss} für {targets.Count} markierte Fotos gesetzt.";
     }
 
     private void SelectAll_Click(object sender, MouseButtonEventArgs e)
@@ -584,7 +584,7 @@ public partial class MainWindow : Window
         var selected = Visible.Where(p => p.IsChecked).ToList();
         if (selected.Count == 0) { StatusText.Text = "Markieren Sie zuerst mindestens ein Foto."; return; }
         if (_lat is null || _lon is null) { StatusText.Text = "Setzen Sie zuerst einen Punkt auf der Karte."; return; }
-        if (string.IsNullOrWhiteSpace(TargetBox.Text)) { StatusText.Text = "WÃ¤hlen Sie einen Zielordner."; return; }
+        if (string.IsNullOrWhiteSpace(TargetBox.Text)) { StatusText.Text = "Wählen Sie einen Zielordner."; return; }
 
         double lat = _lat.Value, lon = _lon.Value;
         TargetBox.Text = NormalizePath(TargetBox.Text);
@@ -602,15 +602,15 @@ public partial class MainWindow : Window
 
             foreach (var photo in selected)
             {
-                StatusText.Text = $"Verarbeite {photo.Name} â€¦";
+                StatusText.Text = $"Verarbeite {photo.Name} …";
                 try
                 {
                     string ext = Path.GetExtension(photo.Path).ToLowerInvariant();
                     string key = NameFormatter.Format(pattern, photo.DateTaken, state, place, -1);
                     counters.TryGetValue(key, out int n);
 
-                    // Endlosschleife vermeiden: Ã¤ndert sich der Name nicht (Format ohne XXX),
-                    // wird bei Kollision ein ZÃ¤hler angehÃ¤ngt.
+                    // Endlosschleife vermeiden: ändert sich der Name nicht (Format ohne XXX),
+                    // wird bei Kollision ein Zähler angehängt.
                     string dest;
                     int attempt = 0;
                     do
@@ -626,12 +626,12 @@ public partial class MainWindow : Window
                     await Task.Run(() =>
                     {
                         File.Copy(photo.Path, dest);
-                        // Aufnahmedatum nur schreiben, wenn es geÃ¤ndert wurde oder im Foto fehlte.
+                        // Aufnahmedatum nur schreiben, wenn es geändert wurde oder im Foto fehlte.
                         DateTime? exifDate = (photo.DateEdited || !photo.HasExifDate) ? photo.DateTaken : null;
                         ExifHelper.WriteGps(dest, lat, lon, exifDate);
                     });
 
-                    photo.Status = "â†’ " + Path.GetFileName(dest);
+                    photo.Status = "→ " + Path.GetFileName(dest);
                     photo.StatusBrush = Brushes.SeaGreen;
                     ok++;
                 }
@@ -652,7 +652,7 @@ public partial class MainWindow : Window
         }
 
         StatusText.Text = failed == 0
-            ? $"{ok} Fotos getaggt und in {target} gespeichert. Die Originale blieben unverÃ¤ndert."
+            ? $"{ok} Fotos getaggt und in {target} gespeichert. Die Originale blieben unverändert."
             : $"{ok} Fotos getaggt, {failed} mit Fehler.";
         ApplyButton.IsEnabled = true;
     }
