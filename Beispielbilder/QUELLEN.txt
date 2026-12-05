@@ -1,0 +1,7 @@
+﻿Beispielbilder von Picsum (picsum.photos). Fotos von Unsplash, Unsplash-Lizenz: frei verwendbar, auch kommerziell.
+
+Beispiel_1.jpg | Autor: Paul Jarvis | https://unsplash.com/photos/6J--NXulQCs
+Beispiel_2.jpg | Autor: Go Wild | https://unsplash.com/photos/V0yAek6BgGk
+Beispiel_3.jpg | Autor: Andrew Ridley | https://unsplash.com/photos/Kt5hRENuotI
+Beispiel_4.jpg | Autor: Andrew Coelho | https://unsplash.com/photos/VB-w_3dnyvI
+Beispiel_5.jpg | Autor: Christian Joudrey | https://unsplash.com/photos/mWRR1xj95hg

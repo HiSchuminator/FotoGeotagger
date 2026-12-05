@@ -1,0 +1,43 @@
+# Foto-Geotagger
+
+Windows-App (WPF, .NET 8), mit der Fotos nachträglich mit einem Standort versehen werden.
+Der Ort wird per Klick auf einer Karte (OpenStreetMap, Leaflet) gesetzt und als GPS-Position in die
+EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Originale bleiben unverändert.
+
+## Funktionen
+
+- Quell- und Zielordner wählen oder per Copy und Paste einfügen, letzter Quellordner wird gemerkt
+- Namensformat, Standard: `YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX`
+- Karte mit Berlin als Startansicht, Ortssuche, Button "Zum Pin"
+- Bundesland und Ort werden nach dem Klick automatisch ermittelt (Nominatim)
+- Besuchte Orte: Archivordner einlesen, Fotos als Cluster-Pins, gespeicherter Stand, nur Neues wird nachgelesen
+- Aufnahmedatum und Uhrzeit bearbeiten, letztes Datum wird gemerkt
+- Fotoliste mit Miniaturen, große Vorschau, Drehung nach EXIF-Ausrichtung
+- Start im maximierten Fenster
+- Formate: derzeit JPG/JPEG
+
+## Bauen und starten
+
+Voraussetzungen: .NET 8 SDK, Microsoft WebView2 Runtime (unter Windows 11 meist vorhanden).
+
+```powershell
+dotnet run -c Release
+```
+
+Einzelne EXE erzeugen:
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+```
+
+Der Ordner `Web` (Karte) muss neben der EXE liegen, er wird beim Veröffentlichen mitkopiert.
+
+## Beispielbilder
+
+Der Ordner `Beispielbilder` enthält fünf Fotos zum Ausprobieren (Unsplash-Lizenz, Autoren in `QUELLEN.txt`).
+
+## Hinweise
+
+- Einstellungen und Speicher liegen unter `%LOCALAPPDATA%\FotoGeotagger`.
+- Fehler werden in `%LOCALAPPDATA%\FotoGeotagger\crash.log` protokolliert.
+- Kartenkacheln und Ortsnamen benötigen eine Internetverbindung.

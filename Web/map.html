@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  .hint { position: absolute; left: 10px; bottom: 24px; z-index: 1000; background: #fff; padding: 4px 8px;
+          border: 1px solid #ccc; border-radius: 4px; font: 12px 'Segoe UI', sans-serif; color: #444; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="hint">Klicken zum Setzen · Marker ziehen zum Verschieben · Mausrad zum Zoomen</div>
+<script>
+  var DEFAULT_VIEW = [52.5200, 13.4050];
+  var DEFAULT_ZOOM = 11;
+  var map = L.map('map', { preferCanvas: true }).setView(DEFAULT_VIEW, DEFAULT_ZOOM);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap-Mitwirkende'
+  }).addTo(map);
+
+  var marker = null;
+
+  function post(o) { window.chrome.webview.postMessage(o); }
+
+  async function geocode(lat, lon) {
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=de&zoom=14&lat=' + lat + '&lon=' + lon;
+    var r = await fetch(url);
+    var j = await r.json();
+    var a = j.address || {};
+    var city = a.city || a.town || a.village || a.municipality || a.hamlet || a.suburb || a.county || '';
+    var state = a.state || a.region || '';
+    if (!state && a['ISO3166-2-lvl4']) state = city;
+    if (!state) state = a.country || '';
+    return { state: state, city: city, country: a.country || '' };
+  }
+
+  async function reverse(lat, lon) {
+    try {
+      var g = await geocode(lat, lon);
+      post({ type: 'place', state: g.state, city: g.city, country: g.country });
+    } catch (e) {
+      post({ type: 'error', message: 'Ortsname konnte nicht ermittelt werden.' });
+    }
+  }
+
+  // ---- Archiv: bereits getaggte Fotos als gruppierte Pins ----
+  var archiveLayer = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 45, showCoverageOnHover: false });
+  map.addLayer(archiveLayer);
+  var placeCache = {};
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+  }
+
+  function popupHtml(p, place) {
+    var title = place ? esc([place.city, place.state].filter(Boolean).join(', ')) : 'Ort wird ermittelt …';
+    var n = p[2] + (p[2] === 1 ? ' Foto' : ' Fotos');
+    return '<b>' + title + '</b><br>' + n + '<br><span style="color:#666">z. B. ' + esc(p[3]) + ' / ' + esc(p[4]) + '</span>';
+  }
+
+  async function openInfo(m, p) {
+    var key = p[0].toFixed(3) + ',' + p[1].toFixed(3);
+    m.setPopupContent(popupHtml(p, placeCache[key]));
+    m.openPopup();
+    if (!placeCache[key]) {
+      try {
+        placeCache[key] = await geocode(p[0], p[1]);
+        m.setPopupContent(popupHtml(p, placeCache[key]));
+      } catch (e) { /* Popup bleibt ohne Ortsnamen */ }
+    }
+  }
+
+  function showArchive(points) {
+    archiveLayer.clearLayers();
+    var markers = points.map(function (p) {
+      var m = L.circleMarker([p[0], p[1]], {
+        radius: 6, color: '#ffffff', weight: 1.5, fillColor: '#185FA5', fillOpacity: 0.95,
+        bubblingMouseEvents: false
+      });
+      m.bindPopup('', { closeButton: true });
+      m.on('click', function () { openInfo(m, p); });
+      return m;
+    });
+    archiveLayer.addLayers(markers);
+  }
+
+  window.chrome.webview.addEventListener('message', function (e) {
+    if (e.data && e.data.type === 'archive') showArchive(e.data.points || []);
+  });
+
+  function setPoint(lat, lon, geocode) {
+    if (!marker) {
+      marker = L.marker([lat, lon], { draggable: true, zIndexOffset: 1000 }).addTo(map);
+      marker.on('dragend', function () {
+        var p = marker.getLatLng();
+        setPoint(p.lat, p.lng, true);
+      });
+    } else {
+      marker.setLatLng([lat, lon]);
+    }
+    post({ type: 'point', lat: lat, lon: lon });
+    if (geocode) reverse(lat, lon);
+  }
+
+  map.on('click', function (e) { setPoint(e.latlng.lat, e.latlng.lng, true); });
+
+  window.setMarker = function (lat, lon) {
+    setPoint(lat, lon, true);
+    map.setView([lat, lon], Math.max(map.getZoom(), 13));
+  };
+
+  window.zoomToCurrent = function () {
+    if (marker) map.setView(marker.getLatLng(), 15);
+    else map.setView(DEFAULT_VIEW, DEFAULT_ZOOM);
+  };
+
+  window.searchPlace = async function (q) {
+    try {
+      var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&q=' + encodeURIComponent(q);
+      var r = await fetch(url);
+      var j = await r.json();
+      if (!j.length) { post({ type: 'error', message: 'Kein Treffer für "' + q + '".' }); return; }
+      var lat = parseFloat(j[0].lat), lon = parseFloat(j[0].lon);
+      map.setView([lat, lon], 13);
+      setPoint(lat, lon, true);
+    } catch (e) {
+      post({ type: 'error', message: 'Suche fehlgeschlagen.' });
+    }
+  };
+
+  post({ type: 'ready' });
+</script>
+</body>
+</html>

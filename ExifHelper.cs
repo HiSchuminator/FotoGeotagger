@@ -1,0 +1,58 @@
+using System.IO;
+using ExifLibrary;
+
+namespace FotoGeotagger;
+
+public static class ExifHelper
+{
+    public static (DateTime Date, bool HasGps, bool HasExifDate) Read(string path)
+    {
+        DateTime date = File.GetLastWriteTime(path);
+        bool hasGps = false, hasExifDate = false;
+        try
+        {
+            var file = ImageFile.FromFile(path);
+            var dt = file.Properties.Get<ExifDateTime>(ExifTag.DateTimeOriginal)
+                     ?? file.Properties.Get<ExifDateTime>(ExifTag.DateTime);
+            if (dt != null) { date = dt.Value; hasExifDate = true; }
+            hasGps = file.Properties.Get(ExifTag.GPSLatitude) != null;
+        }
+        catch
+        {
+            // Datei ohne lesbare EXIF-Daten: Dateidatum bleibt.
+        }
+        return (date, hasGps, hasExifDate);
+    }
+
+    // Schreibt GPS und, falls angegeben, das Aufnahmedatum in die EXIF-Daten.
+    public static void WriteGps(string path, double lat, double lon, DateTime? date = null)
+    {
+        var file = ImageFile.FromFile(path);
+
+        if (date.HasValue)
+        {
+            file.Properties.Set(ExifTag.DateTimeOriginal, date.Value);
+            file.Properties.Set(ExifTag.DateTimeDigitized, date.Value);
+            file.Properties.Set(ExifTag.DateTime, date.Value);
+        }
+
+        file.Properties.Set(ExifTag.GPSLatitudeRef, lat >= 0 ? GPSLatitudeRef.North : GPSLatitudeRef.South);
+        file.Properties.Set(ExifTag.GPSLongitudeRef, lon >= 0 ? GPSLongitudeRef.East : GPSLongitudeRef.West);
+
+        var (latD, latM, latS) = ToDms(Math.Abs(lat));
+        var (lonD, lonM, lonS) = ToDms(Math.Abs(lon));
+        file.Properties.Set(ExifTag.GPSLatitude, latD, latM, latS);
+        file.Properties.Set(ExifTag.GPSLongitude, lonD, lonM, lonS);
+
+        file.Save(path);
+    }
+
+    private static (float D, float M, float S) ToDms(double value)
+    {
+        float d = (float)Math.Floor(value);
+        double rest = (value - d) * 60.0;
+        float m = (float)Math.Floor(rest);
+        float s = (float)((rest - m) * 60.0);
+        return (d, m, s);
+    }
+}
