@@ -390,7 +390,7 @@ public partial class MainWindow : Window
     private bool _noGpsOnly;
 
     private bool IsVisible(PhotoItem p) =>
-        ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g) && (!_noGpsOnly || !p.HasGps);
+        ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g) && (!_noGpsOnly || (!p.HasGps && !p.Done));
 
     private void NoGpsOnly_Click(object sender, RoutedEventArgs e)
     {
@@ -826,8 +826,17 @@ public partial class MainWindow : Window
 
     private static void ResetStatus(PhotoItem p)
     {
+        p.Done = false;
         p.Status = p.HasGps ? "GPS vorhanden" : "kein GPS";
         p.StatusBrush = p.HasGps ? Brushes.SeaGreen : Brushes.Gray;
+    }
+
+    private void RefreshFilter()
+    {
+        if (!_noGpsOnly) return;
+        CollectionViewSource.GetDefaultView(_photos).Refresh();
+        UpdateCount();
+        UpdateExample();
     }
 
     // ---------- Ort zuordnen: von einem Foto übertragen, nach Aufnahmezeit ----------
@@ -1264,6 +1273,7 @@ public partial class MainWindow : Window
 
                     photo.Status = "→ " + Path.GetFileName(item.Dest);
                     photo.StatusBrush = Brushes.SeaGreen;
+                    photo.Done = true;
                     written.Add(new LogEntry(photo.Path, item.Dest, item.Date, item.Lat, item.Lon, item.State, item.Place));
                     ok++;
                 }
@@ -1297,6 +1307,7 @@ public partial class MainWindow : Window
 
         if (written.Count > 0) RunLog.RecordRun(written);
         UpdateUndoButton();
+        RefreshFilter();
 
         StatusText.Text = failed == 0
             ? $"{ok} Fotos getaggt und in {target} gespeichert. Die Originale blieben unverändert."
@@ -1456,6 +1467,7 @@ public partial class MainWindow : Window
         RunLog.RecordUndo(removed);
         if (failed == 0) RunLog.ClearLastRun();
         foreach (var p in _photos.Where(p => p.Status.StartsWith("→", StringComparison.Ordinal))) ResetStatus(p);
+        RefreshFilter();
         UpdateUndoButton();
         StatusText.Text = failed == 0
             ? $"{removed.Count} {(removed.Count == 1 ? "Foto" : "Fotos")} in den Papierkorb verschoben."

@@ -24,6 +24,8 @@ public class PhotoItem : INotifyPropertyChanged
     // true, wenn das Datum in der App geändert wurde (wird beim Anwenden in die EXIF-Daten geschrieben)
     public bool DateEdited { get; set; }
     public bool HasGps { get; init; }
+    // In dieser Sitzung bereits getaggt und geschrieben (Original ohne GPS, Kopie hat GPS)
+    public bool Done { get; set; }
     public double? Lat { get; init; }
     public double? Lon { get; init; }
     public BitmapSource? Thumb { get; init; }
