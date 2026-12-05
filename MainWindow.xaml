@@ -151,6 +151,8 @@
                          ToolTip="Ordner mit Ihren getaggten Fotos (inkl. Unterordner) – Pfad einfügen und Enter"/>
             </DockPanel>
             <DockPanel Grid.Row="0" Margin="12" LastChildFill="True">
+                <Button DockPanel.Dock="Right" Content="Pin entfernen" Margin="8,0,0,0" Click="RemovePin_Click"
+                        ToolTip="Gesetzten Pin von der Karte entfernen (auch: Rechtsklick auf den Pin)"/>
                 <Button DockPanel.Dock="Right" Content="Zum Pin" Margin="8,0,0,0" Click="ZoomCurrent_Click"
                         ToolTip="Karte auf den gesetzten Pin heranzoomen (ohne Pin: zurück nach Berlin)"/>
                 <Button DockPanel.Dock="Right" Content="Suchen" Margin="8,0,0,0" Click="Search_Click"/>

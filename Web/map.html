@@ -15,7 +15,7 @@
 </head>
 <body>
 <div id="map"></div>
-<div class="hint">Klicken zum Setzen · Marker ziehen zum Verschieben · Mausrad zum Zoomen</div>
+<div class="hint">Klicken zum Setzen · Marker ziehen zum Verschieben · Rechtsklick auf den Marker entfernt ihn · Mausrad zum Zoomen</div>
 <script>
   var DEFAULT_VIEW = [52.5200, 13.4050];
   var DEFAULT_ZOOM = 11;
@@ -98,6 +98,7 @@
   function setPoint(lat, lon, geocode) {
     if (!marker) {
       marker = L.marker([lat, lon], { draggable: true, zIndexOffset: 1000 }).addTo(map);
+      marker.on('contextmenu', function () { window.removeMarker(); });
       marker.on('dragend', function () {
         var p = marker.getLatLng();
         setPoint(p.lat, p.lng, true);
@@ -114,6 +115,13 @@
   window.setMarker = function (lat, lon) {
     setPoint(lat, lon, true);
     map.setView([lat, lon], Math.max(map.getZoom(), 13));
+  };
+
+  window.removeMarker = function () {
+    if (!marker) return;
+    map.removeLayer(marker);
+    marker = null;
+    post({ type: 'cleared' });
   };
 
   window.zoomToCurrent = function () {

@@ -186,6 +186,12 @@ public partial class MainWindow : Window
                 _lon = root.GetProperty("lon").GetDouble();
                 CoordText.Text = $"{_lat:0.00000}, {_lon:0.00000}";
                 break;
+            case "cleared":
+                _lat = _lon = null;
+                CoordText.Text = "";
+                StateBox.Text = "";
+                PlaceBox.Text = "";
+                break;
             case "place":
                 StateBox.Text = root.GetProperty("state").GetString() ?? "";
                 PlaceBox.Text = root.GetProperty("city").GetString() ?? "";
@@ -197,6 +203,12 @@ public partial class MainWindow : Window
     }
 
     private async void Search_Click(object sender, RoutedEventArgs e) => await SearchAsync();
+
+    private async void RemovePin_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_mapReady) return;
+        await Map.CoreWebView2.ExecuteScriptAsync("removeMarker()");
+    }
 
     private async void ZoomCurrent_Click(object sender, RoutedEventArgs e)
     {
