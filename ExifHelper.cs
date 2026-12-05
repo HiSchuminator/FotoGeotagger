@@ -30,6 +30,23 @@ public static class ExifHelper
         return (date, hasGps, hasExifDate);
     }
 
+    // Liest die GPS-Koordinaten eines Fotos (JPG, TIFF, PNG).
+    public static bool TryGetCoords(string path, out double lat, out double lon)
+    {
+        lat = lon = 0;
+        try
+        {
+            if (ImageFormats.IsNative(path))
+            {
+                var m = ImageFormats.ReadNative(path);
+                if (m.Lat is double a && m.Lon is double o) { lat = a; lon = o; return true; }
+                return false;
+            }
+            return ExifGps.TryRead(path, out lat, out lon);
+        }
+        catch { return false; }
+    }
+
     // Schreibt GPS und, falls angegeben, das Aufnahmedatum in die EXIF-Daten.
     public static void WriteGps(string path, double lat, double lon, DateTime? date = null)
     {

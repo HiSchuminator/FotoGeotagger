@@ -455,8 +455,12 @@ public partial class MainWindow : Window
                 var (date, hasGps, hasExifDate) = ExifHelper.Read(f);
                 // Ohne Aufnahmedatum im Foto: zuletzt benutztes Datum, sonst Dateidatum.
                 DateTime taken = hasExifDate ? date : (lastDate ?? date);
+                double? pLat = null, pLon = null;
+                if (hasGps && ExifHelper.TryGetCoords(f, out double la, out double lo)) { pLat = la; pLon = lo; }
                 list.Add(new PhotoItem
                 {
+                    Lat = pLat,
+                    Lon = pLon,
                     Path = f,
                     DateTaken = taken,
                     HasExifDate = hasExifDate,
@@ -535,6 +539,25 @@ public partial class MainWindow : Window
         PreviewImage.Source = img;
         PreviewHint.Visibility = img == null ? Visibility.Visible : Visibility.Collapsed;
         ShowDate(photo.DateTaken);
+        _ = ShowPhotoPinAsync(photo);
+    }
+
+    // Hat das gewählte Foto GPS-Daten, wird der Pin an dieser Stelle auf der Karte gesetzt.
+    private async Task ShowPhotoPinAsync(PhotoItem photo)
+    {
+        if (photo.Lat is not double lat || photo.Lon is not double lon) return;
+        try
+        {
+            await _mapReadyTcs.Task;
+            if (!ReferenceEquals(PhotoList.SelectedItem, photo)) return;
+            string la = lat.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            string lo = lon.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            await Map.CoreWebView2.ExecuteScriptAsync($"setMarker({la}, {lo})");
+        }
+        catch
+        {
+            // Karte nicht verfügbar: Foto bleibt trotzdem auswählbar.
+        }
     }
 
     // ---------- Aufnahmedatum bearbeiten ----------

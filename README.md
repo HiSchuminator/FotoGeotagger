@@ -11,6 +11,7 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - Karte mit Berlin als Startansicht, Ortssuche, Button "Zum Pin", Button "Pin entfernen" (auch per Rechtsklick auf den Pin)
 - Alle Eingabefelder (Quell-, Ziel-, Archivordner, Namensformat, Bundesland, Ort, Suche) merken sich die zuletzt
   eingegebenen Werte und bieten sie über den Pfeil rechts im Feld zur Auswahl an (je Feld die letzten 15)
+- Klick auf ein Foto mit GPS-Daten setzt den Pin an dessen Standort auf der Karte
 - Bundesland und Ort werden nach dem Klick automatisch ermittelt (Nominatim)
 - Besuchte Orte: Archivordner einlesen, Fotos als Cluster-Pins, gespeicherter Stand, nur Neues wird nachgelesen
 - Aufnahmedatum und Uhrzeit bearbeiten, letztes Datum wird gemerkt
