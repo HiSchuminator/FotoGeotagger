@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Foto-Geotagger – GitHub-Info</title>
+<style>
+  body { font: 16px/1.55 'Segoe UI', sans-serif; color: #222; max-width: 820px; margin: 32px auto; padding: 0 20px; }
+  h1 { color: #185FA5; margin-bottom: 4px; }
+  h2 { margin-top: 32px; border-bottom: 2px solid #e3e8ef; padding-bottom: 4px; }
+  code, pre { background: #f2f4f7; border-radius: 4px; font-family: Consolas, monospace; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid #d5dbe3; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f2f4f7; }
+  .ok { color: #1a7f37; font-weight: 600; }
+  .no { color: #b42318; font-weight: 600; }
+  .sub { color: #666; margin-top: 0; }
+</style>
+</head>
+<body>
+
+<h1>Foto-Geotagger – GitHub-Info</h1>
+<p class="sub">Stand: 05.12.2026 · Programmversion 1.4</p>
+
+<h2>Wo liegt was?</h2>
+<table>
+  <tr><th>Was</th><th>Adresse</th></tr>
+  <tr><td>Quellcode (privates Repo)</td><td><a href="https://github.com/HiSchuminator/FotoGeotagger">github.com/HiSchuminator/FotoGeotagger</a></td></tr>
+  <tr><td>Installer (Setup.exe) zum Herunterladen</td><td><a href="https://github.com/HiSchuminator/FotoGeotagger/releases">github.com/HiSchuminator/FotoGeotagger/releases</a></td></tr>
+</table>
+
+<h2>Was ist auf GitHub, was nicht?</h2>
+<table>
+  <tr><th>Inhalt</th><th>Status</th><th>Grund</th></tr>
+  <tr><td>Gesamter Quellcode, Karten-Seite (<code>Web\map.html</code>), Beispielbilder, README, Installer-Skripte</td><td class="ok">im Repo</td><td>Alles, was zum Weiterarbeiten nötig ist</td></tr>
+  <tr><td>Installer <code>FotoGeotagger-Setup.exe</code> (ca. 72 MB)</td><td class="ok">als Release</td><td>Zu groß fürs Repo, liegt als Download unter „Releases"</td></tr>
+  <tr><td><code>bin/</code>, <code>obj/</code>, <code>publish/</code></td><td class="no">nicht im Repo</td><td>Build-Ergebnisse, werden neu erzeugt</td></tr>
+  <tr><td><code>Beispielbilder/Getaggt/</code></td><td class="no">nicht im Repo</td><td>Testausgaben</td></tr>
+  <tr><td><code>Tools/</code>, <code>ExifToolHelper.cs</code></td><td class="no">nicht im Repo</td><td>ExifTool ist laut IT-Richtlinie verboten, der Code wird nicht verwendet</td></tr>
+  <tr><td>Einstellungen, Favoriten, Archiv-Zwischenspeicher, Protokoll</td><td class="no">nicht im Repo</td><td>Liegen pro Rechner in <code>%LOCALAPPDATA%\FotoGeotagger\</code></td></tr>
+</table>
+
+<h2>Auf einem anderen Rechner weiterarbeiten</h2>
+<p><b>Voraussetzungen:</b> Git, das .NET-8-SDK und Zugang zum privaten Repo (GitHub-Anmeldung). Für den Installer zusätzlich Inno Setup 6.</p>
+<pre>git clone https://github.com/HiSchuminator/FotoGeotagger.git
+cd FotoGeotagger
+dotnet run</pre>
+
+<h3>Installer neu bauen</h3>
+<pre>powershell -ExecutionPolicy Bypass -File installer\build.ps1</pre>
+<p>Das Skript veröffentlicht die App als Einzeldatei und erstellt <code>installer\Output\FotoGeotagger-Setup.exe</code>.</p>
+
+<h3>Änderungen auf GitHub bringen</h3>
+<pre>git add -A
+git commit -m "Beschreibung der Änderung"
+git push</pre>
+
+<h3>Neue Version als Download bereitstellen</h3>
+<pre>gh release create v1.5 installer\Output\FotoGeotagger-Setup.exe --title "v1.5" --notes "Was ist neu"</pre>
+
+<h2>Einstellungen auf einen anderen Rechner mitnehmen</h2>
+<p>Den Ordner <code>%LOCALAPPDATA%\FotoGeotagger\</code> kopieren. Darin liegen unter anderem <code>settings.json</code> (Ordner, Favoriten, Namensformate), <code>protokoll.csv</code> und der Archiv-Zwischenspeicher.</p>
+
+<h2>Hinweis zur Installation</h2>
+<p>Die Setup-Datei installiert pro Benutzer, ohne Administratorrechte. Die Datei <code>FotoGeotagger.exe</code> braucht ihren Ordner <code>Web</code> (Karte) im selben Verzeichnis. Nur die einzelne Exe woanders hin zu kopieren, zeigt auf der Karte „Die Datei wurde nicht gefunden". Immer den Installer verwenden oder den ganzen Ordner kopieren.</p>
+
+</body>
+</html>

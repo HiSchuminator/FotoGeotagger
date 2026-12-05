@@ -18,6 +18,7 @@
   <ItemGroup>
     <Content Include="Web\map.html">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </Content>
   </ItemGroup>
 
