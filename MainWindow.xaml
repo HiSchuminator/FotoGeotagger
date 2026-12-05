@@ -45,6 +45,10 @@
                         <ComboBox x:Name="TargetBox" LostFocus="Target_LostFocus"
                                   ToolTip="Pfad eintippen oder einfügen (Strg+V). Pfeil: zuletzt benutzte Ordner"/>
                     </DockPanel>
+                    <CheckBox x:Name="OverwriteBox" Margin="0,6,0,0" Checked="Overwrite_Changed" Unchecked="Overwrite_Changed"
+                              ToolTip="Statt einer Kopie im Zielordner werden die Originalfotos selbst getaggt und umbenannt. Das lässt sich nicht rückgängig machen.">
+                        <TextBlock Text="Originale umbenennen und überschreiben (keine Kopie)" TextWrapping="Wrap"/>
+                    </CheckBox>
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Margin="0,0,0,10">
@@ -204,9 +208,10 @@
                 <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Letzten Lauf rückgängig" Margin="14,0,0,0"
                         IsEnabled="False" Click="Undo_Click"
                         ToolTip="Die im letzten Lauf erstellten Fotos in den Papierkorb verschieben (Originale bleiben unverändert)"/>
-                <Button DockPanel.Dock="Right" Content="Anleitung (F1)" Margin="14,0,0,0" Click="Help_Click"
-                        ToolTip="Bedienungsanleitung mit allen Funktionen"/>
-                <Button DockPanel.Dock="Right" Content="Protokoll" Margin="14,0,0,0" Click="OpenLog_Click"
+                <Button DockPanel.Dock="Right" Content="Anleitung (F1)" Margin="8,0,0,0" Click="Help_Click"
+                        Style="{StaticResource GhostButton}" ToolTip="Bedienungsanleitung mit allen Funktionen"/>
+                <Button DockPanel.Dock="Right" Content="Protokoll" Margin="8,0,0,0" Click="OpenLog_Click"
+                        Style="{StaticResource GhostButton}"
                         ToolTip="Protokoll aller Läufe öffnen (CSV)"/>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="ArchiveStatus" Foreground="{StaticResource Accent}" FontSize="12" Margin="0,0,0,2"/>

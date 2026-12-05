@@ -57,6 +57,9 @@ public static class RunLog
         catch { /* siehe oben */ }
     }
 
+    // Originale wurden direkt geändert: nur ins Protokoll, nicht rückgängig zu machen.
+    public static void RecordOverwrite(IReadOnlyList<LogEntry> entries) => Write("original_ueberschrieben", entries);
+
     public static void RecordUndo(IEnumerable<string> dests) =>
         Write("rueckgaengig", dests.Select(d => new LogEntry("", d, DateTime.MinValue, 0, 0, "", "")));
 

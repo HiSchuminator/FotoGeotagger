@@ -28,6 +28,9 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - "Nach Zeit zuordnen": Fotos ohne GPS bekommen den Ort des zeitlich nächsten Fotos mit GPS (Zeitfenster einstellbar,
   Standard 30 Minuten). Ein zugeordneter Ort hat Vorrang vor dem Pin.
 - Vorschau vor dem Schreiben: Tabelle mit neuem Namen, Datum, Ort und Koordinaten, erst "Jetzt schreiben" legt Dateien an
+- Option "Originale umbenennen und überschreiben (keine Kopie)": taggt und benennt die Originale direkt um, mit roter
+  Warnung, Rückfrage und Arbeitskopie (bei Fehlern bleibt das Original unverändert). Nicht rückgängig zu machen.
+- Moderne, abgerundete Buttons; Protokoll und Anleitung dezent ohne Rahmen
 - Protokoll (`protokoll.csv`) und "Letzten Lauf rückgängig" (erzeugte Fotos landen im Papierkorb)
 - Grüne Pins zeigen die Fotos mit GPS im Quellordner, "Alle Orte" zoomt auf rote und grüne Pins
 - Kartenstil umschaltbar (Straßenkarte, Satellit, Gelände) und Ebenen ein- oder ausblendbar (Symbol oben rechts)

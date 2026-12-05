@@ -524,10 +524,13 @@ public partial class MainWindow : Window
     {
         try
         {
+            // Datei nur kurz und ohne Sperre öffnen, damit sie danach umbenannt oder ersetzt werden kann.
+            const FileShare share = FileShare.ReadWrite | FileShare.Delete;
             ushort orientation = 1;
             try
             {
-                var frame = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+                using var ofs = new FileStream(path, FileMode.Open, FileAccess.Read, share);
+                var frame = BitmapFrame.Create(ofs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnLoad);
                 if (frame.Metadata is BitmapMetadata meta)
                 {
                     string q = ImageFormats.GroupOf(path) == "TIFF" ? "/ifd/{ushort=274}" : "/app1/ifd/{ushort=274}";
@@ -540,11 +543,14 @@ public partial class MainWindow : Window
             }
 
             var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.UriSource = new Uri(path);
-            bmp.DecodePixelWidth = decodeWidth;
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.EndInit();
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, share))
+            {
+                bmp.BeginInit();
+                bmp.StreamSource = fs;
+                bmp.DecodePixelWidth = decodeWidth;
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.EndInit();
+            }
             bmp.Freeze();
 
             double angle = orientation switch { 6 => 90, 3 => 180, 8 => 270, _ => 0 };
@@ -978,9 +984,10 @@ public partial class MainWindow : Window
             + (sample != null ? Path.GetExtension(sample.Path).ToLowerInvariant() : ".jpg");
 
         int checkedCount = Visible.Count(p => p.IsChecked);
-        ApplyButton.Content = checkedCount > 0
-            ? $"Standort auf {checkedCount} {(checkedCount == 1 ? "Foto" : "Fotos")} anwenden"
-            : "Standort auf Fotos anwenden";
+        string what = checkedCount > 0 ? $"{checkedCount} {(checkedCount == 1 ? "Foto" : "Fotos")}" : "Fotos";
+        ApplyButton.Content = OverwriteBox.IsChecked == true
+            ? $"{what} umbenennen und überschreiben"
+            : $"Standort auf {what} anwenden";
     }
 
     // ---------- Anwenden ----------
@@ -989,7 +996,7 @@ public partial class MainWindow : Window
                                    DateTime Date, bool WritesDate);
 
     // Legt fest, welches Foto unter welchem Namen mit welchem Ort entsteht. Schreibt noch nichts.
-    private async Task<List<PlanItem>> BuildPlanAsync(List<PhotoItem> selected, string target, string pattern)
+    private async Task<List<PlanItem>> BuildPlanAsync(List<PhotoItem> selected, string target, string pattern, bool overwrite)
     {
         var plan = new List<PlanItem>();
         var counters = new Dictionary<string, int>();
@@ -1032,9 +1039,12 @@ public partial class MainWindow : Window
                 if (stem.Length == 0) stem = "Foto";
                 dup = stem == prevStem ? dup + 1 : 0;
                 prevStem = stem;
-                dest = Path.Combine(target, stem + (dup > 0 ? "_" + dup : "") + ext);
+                // Beim Überschreiben bleibt das Foto in seinem Ordner; der eigene Name zählt nicht als Kollision.
+                string folder = overwrite ? Path.GetDirectoryName(photo.Path)! : target;
+                dest = Path.Combine(folder, stem + (dup > 0 ? "_" + dup : "") + ext);
                 n++;
-            } while (File.Exists(dest) || reserved.Contains(dest));
+            } while ((File.Exists(dest) && !(overwrite && string.Equals(dest, photo.Path, StringComparison.OrdinalIgnoreCase)))
+                     || reserved.Contains(dest));
             counters[key] = n;
             reserved.Add(dest);
 
@@ -1054,11 +1064,13 @@ public partial class MainWindow : Window
             StatusText.Text = "Setzen Sie zuerst einen Punkt auf der Karte (oder ordnen Sie den Fotos einen Ort zu).";
             return;
         }
-        if (string.IsNullOrWhiteSpace(TargetBox.Text)) { StatusText.Text = "Wählen Sie einen Zielordner."; return; }
+        bool overwrite = OverwriteBox.IsChecked == true;
+        if (!overwrite && string.IsNullOrWhiteSpace(TargetBox.Text)) { StatusText.Text = "Wählen Sie einen Zielordner."; return; }
 
-        TargetBox.Text = NormalizePath(TargetBox.Text);
-        string target = TargetBox.Text, pattern = PatternBox.Text;
-        foreach (var k in new[] { "Target", "Pattern", "State", "Place" }) RememberHistory(k);
+        if (!overwrite) TargetBox.Text = NormalizePath(TargetBox.Text);
+        string target = overwrite ? "" : TargetBox.Text, pattern = PatternBox.Text;
+        foreach (var k in overwrite ? new[] { "Pattern", "State", "Place" } : new[] { "Target", "Pattern", "State", "Place" })
+            RememberHistory(k);
 
         ApplyButton.IsEnabled = false;
         StatusText.Text = "Vorschau wird erstellt …";
@@ -1066,7 +1078,7 @@ public partial class MainWindow : Window
         List<PlanItem> plan;
         try
         {
-            plan = await BuildPlanAsync(selected, target, pattern);
+            plan = await BuildPlanAsync(selected, target, pattern, overwrite);
         }
         catch (Exception ex)
         {
@@ -1086,11 +1098,25 @@ public partial class MainWindow : Window
             Coords = p.Lat.ToString("0.00000", inv) + ", " + p.Lon.ToString("0.00000", inv)
         }).ToList();
 
-        if (new PlanWindow(this, rows, target).ShowDialog() != true)
+        if (new PlanWindow(this, rows, target, overwrite).ShowDialog() != true)
         {
             StatusText.Text = "Abgebrochen. Es wurde nichts geschrieben.";
             ApplyButton.IsEnabled = true;
             return;
+        }
+
+        if (overwrite)
+        {
+            var sure = MessageBox.Show(this,
+                $"{plan.Count} {(plan.Count == 1 ? "Originalfoto wird" : "Originalfotos werden")} umbenannt und mit dem neuen Ort " +
+                "überschrieben.\n\nDas lässt sich nicht rückgängig machen und es bleibt keine Kopie mit dem alten Zustand.\n\nFortfahren?",
+                "Originale überschreiben", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (sure != MessageBoxResult.Yes)
+            {
+                StatusText.Text = "Abgebrochen. Es wurde nichts geschrieben.";
+                ApplyButton.IsEnabled = true;
+                return;
+            }
         }
 
         Progress.Maximum = plan.Count;
@@ -1100,7 +1126,7 @@ public partial class MainWindow : Window
 
         try
         {
-            Directory.CreateDirectory(target);
+            if (!overwrite) Directory.CreateDirectory(target);
             foreach (var item in plan)
             {
                 var photo = item.Photo;
@@ -1109,6 +1135,42 @@ public partial class MainWindow : Window
                 {
                     await Task.Run(() =>
                     {
+                        if (overwrite)
+                        {
+                            // Erst eine Arbeitskopie taggen, das Original wird erst danach ersetzt. Bei Fehlern bleibt es unberührt.
+                            string tmp = Path.Combine(Path.GetDirectoryName(item.Dest)!,
+                                "~geotag_" + Guid.NewGuid().ToString("N") + Path.GetExtension(item.Dest));
+                            try
+                            {
+                                File.Copy(photo.Path, tmp);
+                                ExifHelper.WriteGps(tmp, item.Lat, item.Lon, item.WritesDate ? item.Date : null);
+                                if (string.Equals(item.Dest, photo.Path, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    File.Move(tmp, item.Dest, true);
+                                }
+                                else
+                                {
+                                    File.Move(tmp, item.Dest);
+                                    try
+                                    {
+                                        File.Delete(photo.Path);
+                                    }
+                                    catch
+                                    {
+                                        // Original nicht entfernbar (z. B. gesperrt): keine doppelte Datei hinterlassen.
+                                        try { File.Delete(item.Dest); } catch { /* egal */ }
+                                        throw;
+                                    }
+                                }
+                            }
+                            catch
+                            {
+                                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* egal */ }
+                                throw;
+                            }
+                            return;
+                        }
+
                         File.Copy(photo.Path, item.Dest);
                         try
                         {
@@ -1143,6 +1205,18 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (overwrite)
+        {
+            if (written.Count > 0) RunLog.RecordOverwrite(written);
+            // Namen und Pfade haben sich geändert: Liste neu einlesen.
+            if (!string.IsNullOrEmpty(_loadedSource) && Directory.Exists(_loadedSource)) await LoadPhotosAsync(_loadedSource);
+            StatusText.Text = failed == 0
+                ? $"{ok} Originalfotos getaggt und umbenannt."
+                : $"{ok} Originalfotos getaggt und umbenannt, {failed} mit Fehler (diese blieben unverändert).";
+            ApplyButton.IsEnabled = true;
+            return;
+        }
+
         if (written.Count > 0) RunLog.RecordRun(written);
         UpdateUndoButton();
 
@@ -1150,6 +1224,13 @@ public partial class MainWindow : Window
             ? $"{ok} Fotos getaggt und in {target} gespeichert. Die Originale blieben unverändert."
             : $"{ok} Fotos getaggt, {failed} mit Fehler.";
         ApplyButton.IsEnabled = true;
+    }
+
+    private void Overwrite_Changed(object sender, RoutedEventArgs e)
+    {
+        bool on = OverwriteBox.IsChecked == true;
+        TargetBox.IsEnabled = on == false;
+        UpdateExample();
     }
 
     // ---------- Protokoll und Rückgängig ----------

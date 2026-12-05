@@ -18,10 +18,10 @@ public class PlanRow
 // Vorschau vor dem Schreiben: zeigt alte und neue Namen, Datum und Ort. Erst "Schreiben" ändert etwas.
 public class PlanWindow : Window
 {
-    public PlanWindow(Window owner, IReadOnlyList<PlanRow> rows, string target)
+    public PlanWindow(Window owner, IReadOnlyList<PlanRow> rows, string target, bool overwrite = false)
     {
         Owner = owner;
-        Title = "Vorschau – das wird geschrieben";
+        Title = overwrite ? "Vorschau – Originale werden umbenannt und überschrieben" : "Vorschau – das wird geschrieben";
         Width = 1100; Height = 580; MinWidth = 800; MinHeight = 380;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF7));
@@ -33,8 +33,13 @@ public class PlanWindow : Window
 
         var head = new TextBlock
         {
-            Text = $"{rows.Count} {(rows.Count == 1 ? "Foto wird" : "Fotos werden")} nach „{target}“ kopiert und dort mit Ort und " +
-                   "Datum versehen. Die Originale bleiben unverändert.",
+            Text = overwrite
+                ? $"ACHTUNG: {rows.Count} {(rows.Count == 1 ? "Originalfoto wird" : "Originalfotos werden")} direkt umbenannt und mit Ort und " +
+                  "Datum überschrieben. Es entsteht keine Kopie, das lässt sich nicht rückgängig machen."
+                : $"{rows.Count} {(rows.Count == 1 ? "Foto wird" : "Fotos werden")} nach „{target}“ kopiert und dort mit Ort und " +
+                  "Datum versehen. Die Originale bleiben unverändert.",
+            Foreground = overwrite ? Brushes.Firebrick : Brushes.Black,
+            FontWeight = overwrite ? FontWeights.SemiBold : FontWeights.Normal,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
         };
         Grid.SetRow(head, 0);
@@ -63,7 +68,7 @@ public class PlanWindow : Window
         root.Children.Add(grid);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-        var ok = new Button { Content = "Jetzt schreiben", Padding = new Thickness(18, 7, 18, 7), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        var ok = new Button { Content = overwrite ? "Originale überschreiben" : "Jetzt schreiben", Padding = new Thickness(18, 7, 18, 7), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
         ok.Click += (_, _) => DialogResult = true;
         var cancel = new Button { Content = "Abbrechen", Padding = new Thickness(18, 7, 18, 7), IsCancel = true };
         buttons.Children.Add(ok);

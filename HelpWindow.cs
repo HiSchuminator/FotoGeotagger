@@ -81,6 +81,9 @@ public class HelpWindow : Window
         {
             "• „Standort auf Fotos anwenden“ zeigt zuerst eine Vorschau mit neuem Namen, Datum, Ort und Koordinaten. Erst „Jetzt schreiben“ legt Dateien an.",
             "• Geschrieben werden GPS-Position und gegebenenfalls das Aufnahmedatum (EXIF). Die Originale bleiben unverändert.",
+            "• Option „Originale umbenennen und überschreiben (keine Kopie)“ (unter dem Zielordner): Die Originalfotos werden selbst getaggt und umbenannt, der Zielordner wird nicht benutzt.",
+            "   Das lässt sich nicht rückgängig machen. Vorher gibt es eine rote Warnung in der Vorschau und eine zusätzliche Rückfrage. Gesperrte Dateien bleiben unverändert.",
+            "   Das Häkchen ist beim Start immer ausgeschaltet. Im Protokoll steht der Vorgang als „original_ueberschrieben“.",
             "• „Protokoll“ öffnet protokoll.csv mit allen Läufen und Rückgängig-Aktionen.",
             "• „Letzten Lauf rückgängig“ verschiebt die Fotos des letzten Laufs in den Papierkorb (nach Rückfrage)."
         }),
