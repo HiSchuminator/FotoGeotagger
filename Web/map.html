@@ -9,6 +9,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <style>
   html, body, #map { height: 100%; margin: 0; }
+  .archive-pin { filter: hue-rotate(150deg) saturate(1.6); }
   .hint { position: absolute; left: 10px; bottom: 24px; z-index: 1000; background: #fff; padding: 4px 8px;
           border: 1px solid #ccc; border-radius: 4px; font: 12px 'Segoe UI', sans-serif; color: #444; }
 </style>
@@ -54,6 +55,15 @@
   var archiveLayer = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 45, showCoverageOnHover: false });
   map.addLayer(archiveLayer);
   var placeCache = {};
+  // Gleiche Pin-Form wie der Arbeits-Pin, zur Unterscheidung rot eingefärbt.
+  var archiveIcon = new L.Icon.Default({ className: 'archive-pin' });
+
+  // Karte so zoomen, dass alle Orte aus dem Archiv sichtbar sind.
+  window.zoomToArchive = function () {
+    var b = archiveLayer.getBounds();
+    if (b.isValid()) map.fitBounds(b, { padding: [40, 40], maxZoom: 14 });
+    else post({ type: 'error', message: 'Noch keine Orte im Archiv. Bitte zuerst einen Archivordner wählen.' });
+  };
 
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
@@ -80,9 +90,8 @@
   function showArchive(points) {
     archiveLayer.clearLayers();
     var markers = points.map(function (p) {
-      var m = L.circleMarker([p[0], p[1]], {
-        radius: 6, color: '#ffffff', weight: 1.5, fillColor: '#185FA5', fillOpacity: 0.95,
-        bubblingMouseEvents: false
+      var m = L.marker([p[0], p[1]], {
+        icon: archiveIcon, bubblingMouseEvents: false, title: p[2] + (p[2] === 1 ? ' Foto' : ' Fotos')
       });
       m.bindPopup('', { closeButton: true });
       m.on('click', function () { openInfo(m, p); });

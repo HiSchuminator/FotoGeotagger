@@ -152,6 +152,8 @@
                           ToolTip="Ordner mit Ihren getaggten Fotos (inkl. Unterordner) – Pfad einfügen und Enter. Pfeil: zuletzt benutzte Ordner"/>
             </DockPanel>
             <DockPanel Grid.Row="0" Margin="12" LastChildFill="True">
+                <Button DockPanel.Dock="Right" Content="Alle Orte" Margin="8,0,0,0" Click="ZoomArchive_Click"
+                        ToolTip="Karte so zoomen, dass alle Orte aus dem Archiv (rote Pins) sichtbar sind"/>
                 <Button DockPanel.Dock="Right" Content="Pin entfernen" Margin="8,0,0,0" Click="RemovePin_Click"
                         ToolTip="Gesetzten Pin von der Karte entfernen (auch: Rechtsklick auf den Pin)"/>
                 <Button DockPanel.Dock="Right" Content="Zum Pin" Margin="8,0,0,0" Click="ZoomCurrent_Click"

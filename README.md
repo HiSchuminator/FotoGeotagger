@@ -13,7 +13,8 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
   eingegebenen Werte und bieten sie über den Pfeil rechts im Feld zur Auswahl an (je Feld die letzten 15)
 - Klick auf ein Foto mit GPS-Daten setzt den Pin an dessen Standort auf der Karte
 - Bundesland und Ort werden nach dem Klick automatisch ermittelt (Nominatim)
-- Besuchte Orte: Archivordner einlesen, Fotos als Cluster-Pins, gespeicherter Stand, nur Neues wird nachgelesen
+- Besuchte Orte: Archivordner einlesen, alle Orte als rote Pins (nahe Orte als Cluster mit Anzahl) für eine Übersicht,
+  Button "Alle Orte" zoomt auf alle Pins, gespeicherter Stand, nur Neues wird nachgelesen
 - Aufnahmedatum und Uhrzeit bearbeiten, letztes Datum wird gemerkt
 - Fotoliste mit Miniaturen, große Vorschau, Drehung nach EXIF-Ausrichtung
 - Start im maximierten Fenster

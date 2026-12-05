@@ -51,6 +51,8 @@ public partial class MainWindow : Window
         await RefreshArchiveAsync(false);
     }
 
+    private bool _zoomArchiveOnce = true;
+
     private async void ArchiveRescan_Click(object sender, RoutedEventArgs e) => await RefreshArchiveAsync(true);
 
     private async void ArchiveBox_KeyDown(object sender, KeyEventArgs e)
@@ -88,6 +90,7 @@ public partial class MainWindow : Window
         _archiveCts?.Cancel();
         var cts = _archiveCts = new CancellationTokenSource();
         ArchiveBox.Text = folder;
+        if (!string.Equals(folder, _settings.ArchiveFolder, StringComparison.OrdinalIgnoreCase)) _zoomArchiveOnce = true;
         _settings.ArchiveFolder = folder;
         _settings.Save();
         RememberHistory("Archive");
@@ -125,6 +128,12 @@ public partial class MainWindow : Window
             int withGps = res.Entries.Count(x => x.G);
             int places = ArchiveIndex.ToPoints(res.Entries).Count;
             ArchiveStatus.Text = $"Besuchte Orte: {withGps} Fotos mit GPS an {places} Orten ({res.Read} neu gelesen)";
+            // Nach dem ersten Einlesen eines Ordners direkt alle Orte im Überblick zeigen.
+            if (_zoomArchiveOnce && places > 0 && Map.CoreWebView2 != null)
+            {
+                _zoomArchiveOnce = false;
+                await Map.CoreWebView2.ExecuteScriptAsync("zoomToArchive()");
+            }
         }
         catch (OperationCanceledException)
         {
@@ -205,6 +214,12 @@ public partial class MainWindow : Window
     }
 
     private async void Search_Click(object sender, RoutedEventArgs e) => await SearchAsync();
+
+    private async void ZoomArchive_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_mapReady) return;
+        await Map.CoreWebView2.ExecuteScriptAsync("zoomToArchive()");
+    }
 
     private async void RemovePin_Click(object sender, RoutedEventArgs e)
     {
