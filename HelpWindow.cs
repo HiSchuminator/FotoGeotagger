@@ -38,7 +38,9 @@ public class HelpWindow : Window
         ("Fotoliste und Formate", new[]
         {
             "• Die Fotoliste hat eine eigene Spalte zwischen Funktionen und Karte. Die Trennlinien links und rechts davon lassen sich mit der Maus verschieben.",
-            "• „Ansicht“ stellt die Größe um: Groß (Liste mit Namen), Mittel, Klein und Mini (Kacheln, damit viele Fotos auf einmal sichtbar sind). Die Wahl wird gemerkt.",
+            "• „Ansicht“: Der Schieberegler stellt die Größe der Vorschaubilder stufenlos ein, von kleinen bis zu sehr großen Symbolen (32 bis 256 Pixel, die Bezeichnungen entsprechen dem Windows-Explorer). So passen viele Fotos auf einmal in die Liste.",
+            "• Schneller geht es mit Strg + Mausrad über der Fotoliste: Rad nach oben macht die Vorschaubilder größer, Rad nach unten kleiner.",
+            "• Der Button „Liste“ schaltet zwischen Kacheln (nur Vorschaubilder, ab mittlerer Größe mit Dateiname) und Liste (mit Dateiname und Status) um. Größe und Ansicht werden gemerkt.",
             "• Bei den Kacheln zeigt der Streifen unten das GPS an: grün = GPS vorhanden. Den Namen sieht man per Mauszeiger.",
             "• „Nur Fotos ohne GPS anzeigen“ blendet alle Fotos aus, die schon einen Standort haben. Die Zahl über der Liste zeigt dann zum Beispiel „2 von 3“.",
             "• Die Haken über der Liste blenden JPG, TIFF und PNG ein oder aus. HEIC, GIF und BMP werden nicht unterstützt.",
@@ -75,6 +77,15 @@ public class HelpWindow : Window
             "• Grüne Pins zeigen die Fotos mit GPS im Quellordner. Klick auf einen grünen Pin wählt das Foto in der Liste.",
             "• „Alle Orte“ zoomt so, dass alle roten und grünen Pins sichtbar sind."
         }),
+        ("Orte aus einem GPX-Track (Handy-App, GPS-Logger)", new[]
+        {
+            "• „GPX-Track …“ öffnet einen Dialog. Dort wählst du eine GPX-Datei, zum Beispiel aus Google Maps Timeline, Komoot, Strava oder einem GPS-Logger.",
+            "• Jedes Foto ohne GPS bekommt den Ort, an dem du zur Aufnahmezeit warst. Zwischen zwei Trackpunkten wird der Ort berechnet.",
+            "• „Kamera-Uhr weicht ab um (Minuten)“: Ging die Kamera falsch (andere Zeitzone, Sommerzeit), trägst du hier die Abweichung ein. Plus = Kamera ging vor, Minus = ging nach. Beispiel: Kamera zeigte 14:00, tatsächlich war es 13:00 → 60.",
+            "• „Größter Abstand zum Track“: Liegt ein Foto weiter als diese Zeit von den nächsten Trackpunkten entfernt, bekommt es keinen Ort.",
+            "• Die Liste zeigt vorab für jedes Foto den ermittelten Ort. „Orte zuordnen“ übernimmt sie und hakt die Fotos an. Danach wie gewohnt „Standort auf Fotos anwenden“.",
+            "• Die Kamerazeiten werden als Ortszeit deines PCs gelesen, die Zeiten in der GPX-Datei sind UTC und werden automatisch umgerechnet."
+        }),
         ("Aufnahmedatum und Uhrzeit", new[]
         {
             "• Unter der Vorschau steht Datum und Uhrzeit des gewählten Fotos. Beides lässt sich ändern.",
@@ -97,6 +108,9 @@ public class HelpWindow : Window
             "   Darunter erscheint „Dabei nach Namensformat umbenennen“: Ist es aus, behalten die Originale ihren Dateinamen und bekommen nur Ort und Datum eingetragen.",
             "   Das lässt sich nicht rückgängig machen. Vorher gibt es eine rote Warnung in der Vorschau und eine zusätzliche Rückfrage. Gesperrte Dateien bleiben unverändert.",
             "   Das Häkchen ist beim Start immer ausgeschaltet. Im Protokoll steht der Vorgang als „original_ueberschrieben“.",
+            "• Option „Ortsnamen als Stichwörter ins Foto schreiben (JPG)“: Stadt, Bundesland und Land kommen zusätzlich als Beschriftung (IPTC) und Stichwörter in die Fotos. Windows, Lightroom und Google Fotos finden sie dann auch über den Ortsnamen. Vorhandene Stichwörter bleiben erhalten. Bei TIFF und PNG werden nur die Koordinaten geschrieben.",
+            "• Mögliche Duplikate: Gibt es im Zielordner oder Archivordner schon ein Foto mit gleicher Aufnahmezeit (auf die Sekunde) und fast gleicher Dateigröße, steht in der Vorschau „Mögliches Duplikat“. Mit dem Haken „Duplikate überspringen“ werden diese Fotos nicht geschrieben. Bei „Originale überschreiben“ entfällt die Prüfung.",
+            "• Die Vorschau zeigt zu jedem Foto ein Miniaturbild.",
             "• „Protokoll“ öffnet protokoll.csv mit allen Läufen und Rückgängig-Aktionen.",
             "• „Letzten Lauf rückgängig“ verschiebt die Fotos des letzten Laufs in den Papierkorb (nach Rückfrage)."
         }),
@@ -108,6 +122,48 @@ public class HelpWindow : Window
             "• Diese Anleitung öffnest du jederzeit mit dem Button „Anleitung“ oder der Taste F1."
         })
     };
+
+    // Abbildungen zu einzelnen Abschnitten (Dateiname in Images\, Bildunterschrift, Anzeigebreite)
+    private static readonly Dictionary<string, (string File, string Caption, double Width)> Pictures = new()
+    {
+        ["So geht es in 6 Schritten"] = ("uebersicht.png",
+            "Das Hauptfenster: links Ordner und Einstellungen, in der Mitte die Fotoliste, rechts die Karte mit dem blauen Pin.", 760),
+        ["Fotoliste und Formate"] = ("fotoliste.png",
+            "Fotoliste in mittlerer Kachelgröße: Der Streifen unten zeigt das GPS (grün = vorhanden). Oben der Schieberegler für die Größe.", 380),
+        ["Orte aus einem GPX-Track (Handy-App, GPS-Logger)"] = ("gpx.png",
+            "Der GPX-Dialog: Datei wählen, Kamera-Uhr bei Bedarf korrigieren, Ergebnis prüfen, „Orte zuordnen“.", 640),
+        ["Schreiben, Protokoll, Rückgängig"] = ("vorschau.png",
+            "Die Vorschau vor dem Schreiben mit Miniaturbild, neuem Namen, Ort und Hinweis auf mögliche Duplikate.", 760)
+    };
+
+    private static UIElement? PictureBlock(string title)
+    {
+        if (!Pictures.TryGetValue(title, out var pic)) return null;
+        try
+        {
+            var img = new System.Windows.Controls.Image
+            {
+                Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Images/" + pic.File)),
+                Width = pic.Width, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(8, 4, 0, 2)
+            };
+            System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.HighQuality);
+            var panel = new StackPanel();
+            panel.Children.Add(new Border
+            {
+                Child = img, BorderBrush = new SolidColorBrush(Color.FromRgb(0xCF, 0xD4, 0xDA)), BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 4, 0, 2)
+            });
+            img.Margin = new Thickness(0);
+            panel.Children.Add(new TextBlock
+            {
+                Text = pic.Caption, FontSize = 12, Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(8, 0, 0, 8), MaxWidth = Math.Max(pic.Width, 380), HorizontalAlignment = HorizontalAlignment.Left
+            });
+            return panel;
+        }
+        catch { return null; }
+    }
 
     public HelpWindow(Window owner)
     {
@@ -138,6 +194,8 @@ public class HelpWindow : Window
                 FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4),
                 Foreground = new SolidColorBrush(Color.FromRgb(0x1F, 0x5F, 0xA8))
             });
+            var pic = PictureBlock(title);
+            if (pic != null) doc.Blocks.Add(new BlockUIContainer(pic));
             foreach (var line in lines)
                 doc.Blocks.Add(new Paragraph(new Run(line)) { Margin = new Thickness(8, 0, 0, 3) });
         }

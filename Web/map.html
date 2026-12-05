@@ -107,13 +107,26 @@
   function showSource(points) {
     sourceLayer.clearLayers();
     points.forEach(function (p) {
-      var names = p[2];
+      var names = p[2], path = p[3] || '';
       var m = L.marker([p[0], p[1]], { icon: sourceIcon, bubblingMouseEvents: false, title: names.join(', ') });
-      var shown = names.slice(0, 6).map(esc).join('<br>') + (names.length > 6 ? '<br>… (' + names.length + ' Fotos)' : '');
-      m.bindPopup('<b>Foto im Quellordner</b><br>' + shown);
-      m.on('click', function () { post({ type: 'pickPhoto', name: names[0] }); });
+      m.bindPopup(sourceHtml(names, path));
+      m.on('click', function () {
+        post({ type: 'pickPhoto', name: names[0] });
+        currentSrc = { m: m, names: names, path: path };
+        m.setPopupContent(sourceHtml(names, path));
+        if (path && !thumbCache[path]) post({ type: 'thumb', path: path });
+      });
       sourceLayer.addLayer(m);
     });
+  }
+
+  var currentSrc = null;
+  function sourceHtml(names, path) {
+    var shown = names.slice(0, 6).map(esc).join('<br>') + (names.length > 6 ? '<br>… (' + names.length + ' Fotos)' : '');
+    var img = path && thumbCache[path]
+      ? '<img src="' + thumbCache[path] + '" style="display:block;max-width:200px;max-height:150px;margin:6px 0 0;border-radius:4px;border:1px solid #ddd">'
+      : '';
+    return '<b>Foto im Quellordner</b><br>' + shown + img;
   }
 
   window.zoomToSource = function () {
@@ -160,6 +173,8 @@
       thumbCache[e.data.path] = e.data.data;
       if (currentInfo && currentInfo.p[5] === e.data.path && currentInfo.m.isPopupOpen())
         currentInfo.m.setPopupContent(popupHtml(currentInfo.p, placeCache[currentInfo.key]));
+      if (currentSrc && currentSrc.path === e.data.path && currentSrc.m.isPopupOpen())
+        currentSrc.m.setPopupContent(sourceHtml(currentSrc.names, currentSrc.path));
     }
   });
 

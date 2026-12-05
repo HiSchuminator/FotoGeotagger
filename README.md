@@ -38,6 +38,10 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - Moderne, abgerundete Buttons; Protokoll und Anleitung dezent ohne Rahmen
 - Fotoliste in eigener Spalte, Spaltenbreiten verschiebbar; Ansicht umschaltbar (Groß, Mittel, Klein, Mini) für mehr Fotos auf einmal
 - Option "Dateidatum auf Aufnahmedatum setzen" (Änderungs- und Erstelldatum der geschriebenen Dateien)
+- GPX-Track zuordnen: Fotos ohne GPS bekommen den Ort aus einer GPX-Datei passend zur Aufnahmezeit (mit Korrektur der Kamera-Uhr)
+- Ortsnamen (Stadt, Bundesland, Land) als IPTC-Stichwörter in JPG schreiben (Option)
+- Duplikat-Warnung in der Vorschau (gleiche Aufnahmezeit und fast gleiche Größe im Zielordner/Archiv), Miniaturbilder in der Vorschau
+- Vorschaubildgröße stufenlos per Schieberegler oder Strg + Mausrad, Umschalter Kacheln/Liste
 - Foto aus der Liste per Drag & Drop auf die Karte ziehen setzt den Pin an der Fallposition
 - Favoriten: häufige Orte speichern, per Klick als Pin setzen, löschen (Button "★ Favoriten")
 - Protokoll (`protokoll.csv`) und "Letzten Lauf rückgängig" (erzeugte Fotos landen im Papierkorb)

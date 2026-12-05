@@ -35,6 +35,7 @@ public class PhotoItem : INotifyPropertyChanged
     public double? AssignedLon { get; set; }
     public string? AssignedState { get; set; }
     public string? AssignedPlace { get; set; }
+    public string? AssignedCountry { get; set; }
     public bool HasAssigned => AssignedLat.HasValue && AssignedLon.HasValue;
 
     // Koordinaten, die für die Anzeige auf der Karte gelten: zugeordnet, sonst die im Foto gespeicherten.

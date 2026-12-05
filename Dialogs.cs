@@ -45,16 +45,21 @@ public class PlanRow
     public string State { get; set; } = "";
     public string Place { get; set; } = "";
     public string Coords { get; set; } = "";
+    public string Hint { get; set; } = "";
+    public ImageSource? Thumb { get; set; }
 }
 
 // Vorschau vor dem Schreiben: zeigt alte und neue Namen, Datum und Ort. Erst "Schreiben" ändert etwas.
 public class PlanWindow : Window
 {
-    public PlanWindow(Window owner, IReadOnlyList<PlanRow> rows, string target, bool overwrite = false)
+    // true: Fotos mit Hinweis "mögliches Duplikat" werden nicht geschrieben
+    public bool SkipDuplicates { get; private set; }
+
+    public PlanWindow(Window owner, IReadOnlyList<PlanRow> rows, string target, bool overwrite = false, int duplicates = 0)
     {
         Owner = owner;
         Title = overwrite ? "Vorschau – Originale werden umbenannt und überschrieben" : "Vorschau – das wird geschrieben";
-        Width = 1100; Height = 580; MinWidth = 800; MinHeight = 380;
+        Width = duplicates > 0 ? 1340 : 1100; Height = 580; MinWidth = 800; MinHeight = 380;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF7));
 
@@ -90,18 +95,44 @@ public class PlanWindow : Window
                 Header = header, Binding = new Binding(path),
                 Width = width > 0 ? new DataGridLength(width) : new DataGridLength(1, DataGridLengthUnitType.Star)
             });
-        Col("Foto", nameof(PlanRow.Source), 190);
+        // Miniaturbild des Fotos
+        var thumbImg = new FrameworkElementFactory(typeof(Image));
+        thumbImg.SetBinding(Image.SourceProperty, new Binding(nameof(PlanRow.Thumb)));
+        thumbImg.SetValue(Image.WidthProperty, 64.0);
+        thumbImg.SetValue(Image.HeightProperty, 48.0);
+        thumbImg.SetValue(Image.StretchProperty, Stretch.UniformToFill);
+        thumbImg.SetValue(FrameworkElement.MarginProperty, new Thickness(2));
+        grid.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = "Bild", Width = new DataGridLength(76),
+            CellTemplate = new DataTemplate { VisualTree = thumbImg }
+        });
+        grid.RowHeight = 54;
+        Col("Foto", nameof(PlanRow.Source), 170);
         Col("Neuer Name", nameof(PlanRow.NewName), 0);
+        grid.Columns[^1].MinWidth = 280;
         Col("Aufnahmedatum", nameof(PlanRow.DateText), 190);
         Col("Bundesland", nameof(PlanRow.State), 130);
         Col("Ort", nameof(PlanRow.Place), 130);
         Col("Koordinaten", nameof(PlanRow.Coords), 150);
+        if (duplicates > 0) Col("Hinweis", nameof(PlanRow.Hint), 230);
         Grid.SetRow(grid, 1);
         root.Children.Add(grid);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         var ok = new Button { Content = overwrite ? "Originale überschreiben" : "Jetzt schreiben", Padding = new Thickness(18, 7, 18, 7), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
-        ok.Click += (_, _) => DialogResult = true;
+        CheckBox? skip = null;
+        if (duplicates > 0)
+        {
+            skip = new CheckBox
+            {
+                Content = $"{duplicates} mögliche {(duplicates == 1 ? "Duplikat" : "Duplikate")} überspringen",
+                IsChecked = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 18, 0),
+                ToolTip = "Für diese Fotos gibt es im Zielordner oder Archiv schon ein Foto mit gleicher Aufnahmezeit und fast gleicher Größe."
+            };
+            buttons.Children.Add(skip);
+        }
+        ok.Click += (_, _) => { SkipDuplicates = skip?.IsChecked == true; DialogResult = true; };
         var cancel = new Button { Content = "Abbrechen", Padding = new Thickness(18, 7, 18, 7), IsCancel = true };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);

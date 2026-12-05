@@ -220,6 +220,7 @@ public partial class MainWindow : Window
                 break;
             case "cleared":
                 _lat = _lon = null;
+                _country = "";
                 CoordText.Text = "";
                 StateBox.Text = "";
                 PlaceBox.Text = "";
@@ -227,6 +228,7 @@ public partial class MainWindow : Window
             case "place":
                 StateBox.Text = root.GetProperty("state").GetString() ?? "";
                 PlaceBox.Text = root.GetProperty("city").GetString() ?? "";
+                _country = root.TryGetProperty("country", out var cty) ? cty.GetString() ?? "" : "";
                 break;
             case "error":
                 StatusText.Text = root.GetProperty("message").GetString() ?? "";
@@ -373,8 +375,10 @@ public partial class MainWindow : Window
         if (_settings.Formats != null)
             _enabledFormats = new HashSet<string>(_settings.Formats.Where(f => ImageFormats.Names.Contains(f)));
         SyncFormatBoxes();
-        FileDateBox.IsChecked = _settings.SetFileDate;
-        ApplyListSize(_settings.ListSize);
+        bool wantPlaceText = _settings.WritePlaceText, wantFileDate = _settings.SetFileDate;
+        PlaceTextBox.IsChecked = wantPlaceText;
+        FileDateBox.IsChecked = wantFileDate;
+        ApplyView();
     }
 
     private void SyncFormatBoxes()
@@ -886,7 +890,7 @@ public partial class MainWindow : Window
         foreach (var p in sel)
         {
             p.AssignedLat = p.AssignedLon = null;
-            p.AssignedState = p.AssignedPlace = null;
+            p.AssignedState = p.AssignedPlace = p.AssignedCountry = null;
             ResetStatus(p);
         }
         RefreshSourcePins();
@@ -928,6 +932,19 @@ public partial class MainWindow : Window
             .ToList());
     }
 
+    // Fotos ohne GPS anhand einer GPX-Datei einem Ort zuordnen.
+    private async void GpxMatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_photos.Count == 0) { StatusText.Text = "Laden Sie zuerst einen Quellordner."; return; }
+        var dlg = new GpxMatchWindow(this, Visible.ToList(), _settings.GpxGapMinutes);
+        if (dlg.ShowDialog() != true || dlg.Result.Count == 0) return;
+        _settings.GpxGapMinutes = dlg.GapMinutes;
+        _settings.Save();
+        await AssignLocationsAsync(dlg.Result
+            .Select(r => (r.Photo, r.Lat, r.Lon, $"aus GPX-Track, Abstand {r.GapText}"))
+            .ToList());
+    }
+
     // Weist Fotos einen Ort zu, markiert sie und ermittelt Bundesland und Ort (höchstens 1 Anfrage pro Sekunde).
     private async Task AssignLocationsAsync(List<(PhotoItem Photo, double Lat, double Lon, string Note)> items)
     {
@@ -937,6 +954,7 @@ public partial class MainWindow : Window
             it.Photo.AssignedLon = it.Lon;
             it.Photo.AssignedState = null;
             it.Photo.AssignedPlace = null;
+            it.Photo.AssignedCountry = null;
             it.Photo.IsChecked = true;
             it.Photo.Status = "Ort zugeordnet (" + it.Note + ")";
             it.Photo.StatusBrush = Brushes.SteelBlue;
@@ -953,6 +971,7 @@ public partial class MainWindow : Window
             {
                 it.Photo.AssignedState = info.State;
                 it.Photo.AssignedPlace = info.City;
+                it.Photo.AssignedCountry = info.Country;
                 it.Photo.Status = $"Ort: {info.City}, {info.State} ({it.Note})";
             }
         }
@@ -971,7 +990,7 @@ public partial class MainWindow : Window
                 .Select(p => (Photo: p, C: p.EffectiveCoords))
                 .Where(x => x.C.HasValue)
                 .GroupBy(x => (Math.Round(x.C!.Value.Lat, 5), Math.Round(x.C!.Value.Lon, 5)))
-                .Select(g => new object[] { g.Key.Item1, g.Key.Item2, g.Select(x => x.Photo.Name).ToList() })
+                .Select(g => new object[] { g.Key.Item1, g.Key.Item2, g.Select(x => x.Photo.Name).ToList(), g.First().Photo.Path })
                 .ToList();
             Map.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "source", points }));
         }
@@ -1096,7 +1115,9 @@ public partial class MainWindow : Window
     // ---------- Anwenden ----------
 
     private sealed record PlanItem(PhotoItem Photo, string Dest, double Lat, double Lon, string State, string Place,
-                                   DateTime Date, bool WritesDate);
+                                   DateTime Date, bool WritesDate, string Country = "", string? DuplicateOf = null);
+
+    private string _country = "";
 
     // Legt fest, welches Foto unter welchem Namen mit welchem Ort entsteht. Schreibt noch nichts.
     private async Task<List<PlanItem>> BuildPlanAsync(List<PhotoItem> selected, string target, string pattern, bool overwrite,
@@ -1109,7 +1130,7 @@ public partial class MainWindow : Window
         foreach (var photo in selected)
         {
             double lat, lon;
-            string state, place;
+            string state, place, country;
             if (photo.AssignedLat is double al && photo.AssignedLon is double ao)
             {
                 // Zugeordneter Ort (von einem Foto oder nach Zeit) hat Vorrang vor dem Pin.
@@ -1119,15 +1140,18 @@ public partial class MainWindow : Window
                     var info = await Geocoder.ReverseAsync(al, ao);
                     photo.AssignedState = info?.State ?? "";
                     photo.AssignedPlace = info?.City ?? "";
+                    photo.AssignedCountry = info?.Country ?? "";
                 }
                 state = photo.AssignedState ?? "";
                 place = photo.AssignedPlace ?? "";
+                country = photo.AssignedCountry ?? "";
             }
             else
             {
                 lat = _lat!.Value; lon = _lon!.Value;
                 state = StateBox.Text;
                 place = PlaceBox.Text;
+                country = _country;
             }
 
             if (overwrite && !rename)
@@ -1135,7 +1159,7 @@ public partial class MainWindow : Window
                 // Nur taggen: Originale behalten ihren Namen und Ort im Ordner.
                 reserved.Add(photo.Path);
                 plan.Add(new PlanItem(photo, photo.Path, lat, lon, state, place, photo.DateTaken,
-                                      photo.DateEdited || !photo.HasExifDate));
+                                      photo.DateEdited || !photo.HasExifDate, country));
                 continue;
             }
 
@@ -1163,7 +1187,7 @@ public partial class MainWindow : Window
 
             // Aufnahmedatum nur schreiben, wenn es geändert wurde oder im Foto fehlte.
             plan.Add(new PlanItem(photo, dest, lat, lon, state, place, photo.DateTaken,
-                                  photo.DateEdited || !photo.HasExifDate));
+                                  photo.DateEdited || !photo.HasExifDate, country));
         }
         return plan;
     }
@@ -1200,22 +1224,52 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Mögliche Duplikate im Zielordner und Archiv suchen (nur bei Kopien)
+        int dupCount = 0;
+        if (!overwrite)
+        {
+            StatusText.Text = "Prüfe auf mögliche Duplikate …";
+            try
+            {
+                var index = await DuplicateFinder.IndexAsync(new[] { target, _settings.ArchiveFolder });
+                for (int i = 0; i < plan.Count; i++)
+                {
+                    string? dup = DuplicateFinder.Find(index, plan[i].Photo);
+                    if (dup != null) { plan[i] = plan[i] with { DuplicateOf = dup }; dupCount++; }
+                }
+            }
+            catch { /* Prüfung ist Zugabe: bei Fehlern einfach ohne Hinweise weitermachen */ }
+        }
+
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var rows = plan.Select(p => new PlanRow
         {
+            Thumb = p.Photo.Thumb,
             Source = p.Photo.Name,
             NewName = Path.GetFileName(p.Dest),
             DateText = p.Date.ToString("dd.MM.yyyy HH:mm:ss") + (p.WritesDate ? "  (wird eingetragen)" : ""),
             State = p.State,
             Place = p.Place,
-            Coords = p.Lat.ToString("0.00000", inv) + ", " + p.Lon.ToString("0.00000", inv)
+            Coords = p.Lat.ToString("0.00000", inv) + ", " + p.Lon.ToString("0.00000", inv),
+            Hint = p.DuplicateOf == null ? "" : "Mögliches Duplikat: " + Path.GetFileName(p.DuplicateOf)
         }).ToList();
 
-        if (new PlanWindow(this, rows, target, overwrite).ShowDialog() != true)
+        var planWin = new PlanWindow(this, rows, target, overwrite, dupCount);
+        if (planWin.ShowDialog() != true)
         {
             StatusText.Text = "Abgebrochen. Es wurde nichts geschrieben.";
             ApplyButton.IsEnabled = true;
             return;
+        }
+        if (planWin.SkipDuplicates && dupCount > 0)
+        {
+            plan = plan.Where(p => p.DuplicateOf == null).ToList();
+            if (plan.Count == 0)
+            {
+                StatusText.Text = "Alle gewählten Fotos sind mögliche Duplikate und wurden übersprungen. Es wurde nichts geschrieben.";
+                ApplyButton.IsEnabled = true;
+                return;
+            }
         }
 
         if (overwrite)
@@ -1237,6 +1291,9 @@ public partial class MainWindow : Window
         int ok = 0, failed = 0;
         var written = new List<LogEntry>();
         bool setFileDate = FileDateBox.IsChecked == true;
+        bool writePlaceText = PlaceTextBox.IsChecked == true;
+        PlaceText? PlaceFor(PlanItem it) =>
+            writePlaceText ? new PlaceText(it.Place, it.State, it.Country) : null;
         void StampFileDate(string path, DateTime date)
         {
             if (!setFileDate) return;
@@ -1267,7 +1324,7 @@ public partial class MainWindow : Window
                             try
                             {
                                 File.Copy(photo.Path, tmp);
-                                ExifHelper.WriteGps(tmp, item.Lat, item.Lon, item.WritesDate ? item.Date : null);
+                                ExifHelper.WriteGps(tmp, item.Lat, item.Lon, item.WritesDate ? item.Date : null, PlaceFor(item));
                                 if (string.Equals(item.Dest, photo.Path, StringComparison.OrdinalIgnoreCase))
                                 {
                                     File.Move(tmp, item.Dest, true);
@@ -1299,7 +1356,7 @@ public partial class MainWindow : Window
                         File.Copy(photo.Path, item.Dest);
                         try
                         {
-                            ExifHelper.WriteGps(item.Dest, item.Lat, item.Lon, item.WritesDate ? item.Date : null);
+                            ExifHelper.WriteGps(item.Dest, item.Lat, item.Lon, item.WritesDate ? item.Date : null, PlaceFor(item));
                         }
                         catch
                         {
@@ -1356,41 +1413,161 @@ public partial class MainWindow : Window
 
     // ---------- Größe der Fotoliste ----------
 
-    private void ListSize_Click(object sender, RoutedEventArgs e)
+    private bool _sizeSync;
+
+    private void ListMode_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button b && int.TryParse(b.Tag?.ToString(), out int level))
-        {
-            _settings.ListSize = level;
-            _settings.Save();
-            ApplyListSize(level);
-        }
+        _settings.ListMode = !_settings.ListMode;
+        _settings.Save();
+        ApplyView();
     }
 
-    private void ApplyListSize(int level)
+    private void SizeSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        level = Math.Clamp(level, 0, 3);
-        PhotoList.ItemTemplate = (DataTemplate)FindResource(level == 0 ? "TplList" : "TplTile" + level);
-        PhotoList.ItemsPanel = (ItemsPanelTemplate)FindResource(level == 0 ? "PanelStack" : "PanelWrap");
-        PhotoList.ItemContainerStyle = null;
+        if (_sizeSync || PhotoList == null || SizeLabel == null || ListModeButton == null) return;
+        _settings.TileSize = (int)Math.Round(e.NewValue);
+        _settings.Save();
+        ApplyView();
+    }
+
+    // Strg + Mausrad über der Fotoliste: Vorschaubilder stufenlos größer (Rad nach oben) oder kleiner (Rad nach unten).
+    private void PhotoList_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 || e.Delta == 0) return;
+        e.Handled = true;
+        double s = _settings.TileSize;
+        double next = e.Delta > 0 ? s * 1.12 : s / 1.12;
+        next = e.Delta > 0 ? Math.Max(next, s + 4) : Math.Min(next, s - 4);
+        SizeSlider.Value = Math.Clamp(Math.Round(next), SizeSlider.Minimum, SizeSlider.Maximum); // löst ValueChanged aus
+        if (PhotoList.SelectedItem != null) PhotoList.ScrollIntoView(PhotoList.SelectedItem);
+    }
+
+    // Bezeichnungen wie im Windows-Explorer
+    private static string ExplorerName(int s) =>
+        s >= 224 ? "Sehr große Symbole" : s >= 144 ? "Große Symbole" : s >= 80 ? "Mittlere Symbole" : "Kleine Symbole";
+
+    private void ApplyView()
+    {
+        int size = Math.Clamp(_settings.TileSize, 32, 256);
+        bool list = _settings.ListMode;
+
+        if ((int)Math.Round(SizeSlider.Value) != size)
+        {
+            _sizeSync = true;
+            SizeSlider.Value = size;
+            _sizeSync = false;
+        }
+        SizeLabel.Text = ExplorerName(size) + " · " + size + " px";
+
+        PhotoList.ItemTemplate = list ? BuildListTemplate(size) : BuildTileTemplate(size);
+        PhotoList.ItemsPanel = (ItemsPanelTemplate)FindResource(list ? "PanelStack" : "PanelWrap");
         var style = new Style(typeof(ListBoxItem));
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
-        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(level == 0 ? 4 : level == 1 ? 3 : 2)));
-        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(level == 0 ? 0 : 1)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(list ? 4 : size >= 96 ? 3 : 2)));
+        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(list ? 0 : 1)));
         PhotoList.ItemContainerStyle = style;
 
-        foreach (var b in SizeButtons.Children.OfType<Button>())
-        {
-            bool on = b.Tag?.ToString() == level.ToString();
-            b.Background = on ? new SolidColorBrush(Color.FromRgb(0xDC, 0xE9, 0xF7)) : Brushes.White;
-            b.BorderBrush = on ? (Brush)FindResource("Accent") : new SolidColorBrush(Color.FromRgb(0xCF, 0xD4, 0xDA));
-        }
+        ListModeButton.Background = list ? new SolidColorBrush(Color.FromRgb(0xDC, 0xE9, 0xF7)) : Brushes.White;
+        ListModeButton.BorderBrush = list ? (Brush)FindResource("Accent") : new SolidColorBrush(Color.FromRgb(0xCF, 0xD4, 0xDA));
     }
 
+    private FrameworkElementFactory CheckFactory(int size)
+    {
+        var cb = new FrameworkElementFactory(typeof(CheckBox));
+        cb.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding("IsChecked"));
+        cb.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent, new RoutedEventHandler(Check_Changed));
+        cb.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent, new RoutedEventHandler(Check_Changed));
+        double scale = size < 56 ? 0.6 : size < 80 ? 0.8 : 1.0;
+        if (scale < 1) cb.SetValue(FrameworkElement.LayoutTransformProperty, new ScaleTransform(scale, scale));
+        return cb;
+    }
+
+    // Kacheln: Vorschaubild mit GPS-Streifen unten und Haken oben links; ab mittlerer Größe mit Dateiname darunter
+    private DataTemplate BuildTileTemplate(int size)
+    {
+        var grid = new FrameworkElementFactory(typeof(Grid));
+        grid.SetValue(FrameworkElement.HeightProperty, size * 0.75);
+        grid.SetValue(Panel.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEE)));
+
+        var img = new FrameworkElementFactory(typeof(Image));
+        img.SetBinding(Image.SourceProperty, new Binding("Thumb"));
+        img.SetValue(Image.StretchProperty, Stretch.UniformToFill);
+        grid.AppendChild(img);
+
+        var bar = new FrameworkElementFactory(typeof(Border));
+        bar.SetValue(FrameworkElement.HeightProperty, size >= 64 ? 4.0 : 3.0);
+        bar.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Bottom);
+        bar.SetBinding(Border.BackgroundProperty, new Binding("StatusBrush"));
+        grid.AppendChild(bar);
+
+        var cb = CheckFactory(size);
+        cb.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+        cb.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Top);
+        cb.SetValue(FrameworkElement.MarginProperty, new Thickness(size >= 96 ? 5 : size >= 56 ? 3 : 2));
+        grid.AppendChild(cb);
+
+        var panel = new FrameworkElementFactory(typeof(StackPanel));
+        panel.SetValue(FrameworkElement.WidthProperty, (double)size);
+        panel.SetBinding(FrameworkElement.ToolTipProperty, new Binding("Name"));
+        panel.AppendChild(grid);
+
+        if (size >= 80)
+        {
+            var name = new FrameworkElementFactory(typeof(TextBlock));
+            name.SetBinding(TextBlock.TextProperty, new Binding("Name"));
+            name.SetValue(TextBlock.FontSizeProperty, size >= 144 ? 12.0 : 10.0);
+            name.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            name.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 2, 0, 0));
+            panel.AppendChild(name);
+        }
+        return new DataTemplate { VisualTree = panel };
+    }
+
+    // Liste: Haken, Vorschaubild, Dateiname und Status
+    private DataTemplate BuildListTemplate(int size)
+    {
+        var dock = new FrameworkElementFactory(typeof(DockPanel));
+        dock.SetValue(DockPanel.LastChildFillProperty, true);
+
+        var cb = CheckFactory(size);
+        cb.SetValue(DockPanel.DockProperty, Dock.Left);
+        cb.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        cb.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 8, 0));
+        dock.AppendChild(cb);
+
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(DockPanel.DockProperty, Dock.Left);
+        border.SetValue(FrameworkElement.WidthProperty, (double)size);
+        border.SetValue(FrameworkElement.HeightProperty, size * 0.75);
+        border.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEE)));
+        border.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 10, 0));
+        var img = new FrameworkElementFactory(typeof(Image));
+        img.SetBinding(Image.SourceProperty, new Binding("Thumb"));
+        img.SetValue(Image.StretchProperty, Stretch.UniformToFill);
+        border.AppendChild(img);
+        dock.AppendChild(border);
+
+        var stack = new FrameworkElementFactory(typeof(StackPanel));
+        stack.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        var name = new FrameworkElementFactory(typeof(TextBlock));
+        name.SetBinding(TextBlock.TextProperty, new Binding("Name"));
+        name.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+        stack.AppendChild(name);
+        var status = new FrameworkElementFactory(typeof(TextBlock));
+        status.SetBinding(TextBlock.TextProperty, new Binding("Status"));
+        status.SetBinding(TextBlock.ForegroundProperty, new Binding("StatusBrush"));
+        status.SetValue(TextBlock.FontSizeProperty, 11.0);
+        stack.AppendChild(status);
+        dock.AppendChild(stack);
+
+        return new DataTemplate { VisualTree = dock };
+    }
     private void Rename_Click(object sender, RoutedEventArgs e) => UpdateExample();
 
     private void FileDate_Changed(object sender, RoutedEventArgs e)
     {
         _settings.SetFileDate = FileDateBox.IsChecked == true;
+        _settings.WritePlaceText = PlaceTextBox.IsChecked == true;
         _settings.Save();
     }
 

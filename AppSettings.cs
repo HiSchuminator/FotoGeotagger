@@ -17,13 +17,18 @@ public class AppSettings
     public DateTime? LastDate { get; set; }
     // Zeitfenster für "Nach Zeit zuordnen" in Minuten
     public int TimeWindowMinutes { get; set; } = 30;
+    // Größter Abstand zum GPX-Track in Minuten
+    public int GpxGapMinutes { get; set; } = 30;
+    // Ortsnamen als Stichwörter/IPTC in JPG-Dateien schreiben
+    public bool WritePlaceText { get; set; } = true;
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
 
     // Datei-Änderungs- und Erstelldatum auf das Aufnahmedatum setzen
     public bool SetFileDate { get; set; }
-    // Ansicht der Fotoliste: 0 Groß, 1 Mittel, 2 Klein, 3 Mini
-    public int ListSize { get; set; }
+    // Ansicht der Fotoliste: Breite der Vorschaubilder in Pixeln (stufenlos) und Listenansicht mit Dateinamen
+    public int TileSize { get; set; } = 112;
+    public bool ListMode { get; set; } = true;
     // Gespeicherte Lieblingsorte
     public List<Favorite> Favorites { get; set; } = new();
 

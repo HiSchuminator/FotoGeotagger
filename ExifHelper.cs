@@ -48,13 +48,24 @@ public static class ExifHelper
     }
 
     // Schreibt GPS und, falls angegeben, das Aufnahmedatum in die EXIF-Daten.
-    public static void WriteGps(string path, double lat, double lon, DateTime? date = null)
+    public static void WriteGps(string path, double lat, double lon, DateTime? date = null, PlaceText? place = null)
     {
         if (ImageFormats.IsNative(path))
         {
             ImageFormats.WriteNative(path, lat, lon, date);
             return;
         }
+        WriteGpsExif(path, lat, lon, date);
+        // Ortsnamen als IPTC (nur JPG). Scheitert das, bleibt das Foto trotzdem mit GPS getaggt.
+        if (place != null && IptcWriter.IsJpeg(path))
+        {
+            try { IptcWriter.Write(path, place); }
+            catch { /* Ortstext ist Zugabe */ }
+        }
+    }
+
+    private static void WriteGpsExif(string path, double lat, double lon, DateTime? date)
+    {
         var file = ImageFile.FromFile(path);
 
         if (date.HasValue)

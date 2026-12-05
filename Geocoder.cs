@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace FotoGeotagger;
 
-public record PlaceInfo(string State, string City);
+public record PlaceInfo(string State, string City, string Country = "");
 
 // Ermittelt Bundesland und Ort zu Koordinaten (Nominatim/OpenStreetMap), mit Zwischenspeicher
 // und höchstens einer Anfrage pro Sekunde (Nutzungsbedingungen des Dienstes).
@@ -61,7 +61,7 @@ public static class Geocoder
             if (state.Length == 0 && Get("ISO3166-2-lvl4").Length > 0) state = city;
             if (state.Length == 0) state = Get("country");
 
-            var info = new PlaceInfo(state, city);
+            var info = new PlaceInfo(state, city, Get("country"));
             lock (Cache) { Cache[key] = info; }
             return info;
         }
