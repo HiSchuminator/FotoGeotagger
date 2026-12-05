@@ -11,6 +11,22 @@ public class AppSettings
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
 
+    // Zuletzt eingegebene Werte je Eingabefeld (neueste zuerst).
+    public Dictionary<string, List<string>> History { get; set; } = new();
+
+    public List<string> GetHistory(string key) =>
+        History.TryGetValue(key, out var l) ? l : new List<string>();
+
+    public void AddHistory(string key, string value, int max = 15)
+    {
+        value = (value ?? "").Trim();
+        if (value.Length == 0) return;
+        if (!History.TryGetValue(key, out var list)) History[key] = list = new List<string>();
+        list.RemoveAll(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, value);
+        if (list.Count > max) list.RemoveRange(max, list.Count - max);
+    }
+
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FotoGeotagger", "settings.json");
 

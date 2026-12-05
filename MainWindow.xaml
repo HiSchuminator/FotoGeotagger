@@ -31,9 +31,9 @@
                     <TextBlock Text="Quellordner" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Wählen …" Margin="6,0,0,0" Click="BrowseSource_Click"/>
-                        <TextBox x:Name="SourceBox" KeyDown="Source_KeyDown" LostFocus="Source_LostFocus"
-                                 DataObject.Pasting="Source_Pasting"
-                                 ToolTip="Pfad eintippen oder einfügen (Strg+V), Enter übernimmt"/>
+                        <ComboBox x:Name="SourceBox" KeyDown="Source_KeyDown" LostFocus="Source_LostFocus"
+                                  DataObject.Pasting="Source_Pasting" SelectionChanged="Source_SelectionChanged"
+                                  ToolTip="Pfad eintippen oder einfügen (Strg+V), Enter übernimmt. Pfeil: zuletzt benutzte Ordner"/>
                     </DockPanel>
                 </StackPanel>
 
@@ -41,15 +41,15 @@
                     <TextBlock Text="Zielordner" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Wählen …" Margin="6,0,0,0" Click="BrowseTarget_Click"/>
-                        <TextBox x:Name="TargetBox" LostFocus="Target_LostFocus"
-                                 ToolTip="Pfad eintippen oder einfügen (Strg+V)"/>
+                        <ComboBox x:Name="TargetBox" LostFocus="Target_LostFocus"
+                                  ToolTip="Pfad eintippen oder einfügen (Strg+V). Pfeil: zuletzt benutzte Ordner"/>
                     </DockPanel>
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Margin="0,0,0,10">
                     <TextBlock Text="Namensformat" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
-                    <TextBox x:Name="PatternBox" Text="YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX"
-                             FontFamily="Consolas" TextChanged="Naming_Changed"/>
+                    <ComboBox x:Name="PatternBox" Text="YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX"
+                              FontFamily="Consolas" TextBoxBase.TextChanged="Naming_Changed"/>
                     <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" FontSize="12">
                         <Run Text="Beispiel:" FontWeight="SemiBold" Foreground="{StaticResource Muted}"/>
                         <Run x:Name="ExampleRun" Foreground="{StaticResource Muted}"/>
@@ -64,11 +64,11 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="Bundesland" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="StateBox" TextChanged="Naming_Changed"/>
+                        <ComboBox x:Name="StateBox" TextBoxBase.TextChanged="Naming_Changed"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="Ort" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="PlaceBox" TextChanged="Naming_Changed"/>
+                        <ComboBox x:Name="PlaceBox" TextBoxBase.TextChanged="Naming_Changed"/>
                     </StackPanel>
                 </Grid>
 
@@ -147,8 +147,9 @@
                 <Button DockPanel.Dock="Right" Content="Neu einlesen" Margin="8,0,0,0" Click="ArchiveRescan_Click"
                         ToolTip="Alle Fotos im Archiv komplett neu auslesen"/>
                 <Button DockPanel.Dock="Right" Content="Archiv wählen …" Margin="8,0,0,0" Click="ArchiveBrowse_Click"/>
-                <TextBox x:Name="ArchiveBox" KeyDown="ArchiveBox_KeyDown" LostFocus="ArchiveBox_LostFocus"
-                         ToolTip="Ordner mit Ihren getaggten Fotos (inkl. Unterordner) – Pfad einfügen und Enter"/>
+                <ComboBox x:Name="ArchiveBox" KeyDown="ArchiveBox_KeyDown" LostFocus="ArchiveBox_LostFocus"
+                          SelectionChanged="ArchiveBox_SelectionChanged"
+                          ToolTip="Ordner mit Ihren getaggten Fotos (inkl. Unterordner) – Pfad einfügen und Enter. Pfeil: zuletzt benutzte Ordner"/>
             </DockPanel>
             <DockPanel Grid.Row="0" Margin="12" LastChildFill="True">
                 <Button DockPanel.Dock="Right" Content="Pin entfernen" Margin="8,0,0,0" Click="RemovePin_Click"
@@ -156,7 +157,8 @@
                 <Button DockPanel.Dock="Right" Content="Zum Pin" Margin="8,0,0,0" Click="ZoomCurrent_Click"
                         ToolTip="Karte auf den gesetzten Pin heranzoomen (ohne Pin: zurück nach Berlin)"/>
                 <Button DockPanel.Dock="Right" Content="Suchen" Margin="8,0,0,0" Click="Search_Click"/>
-                <TextBox x:Name="SearchBox" KeyDown="SearchBox_KeyDown" ToolTip="Ort suchen, z. B. Florenz"/>
+                <ComboBox x:Name="SearchBox" KeyDown="SearchBox_KeyDown" SelectionChanged="SearchBox_SelectionChanged"
+                          ToolTip="Ort suchen, z. B. Florenz. Pfeil: zuletzt gesuchte Orte"/>
             </DockPanel>
             <wv2:WebView2 Grid.Row="2" x:Name="Map"/>
             <Border Grid.Row="2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,40"

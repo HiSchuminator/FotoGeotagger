@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         PhotoList.ItemsSource = _photos;
         InitFormats();
+        foreach (var key in HistoryKeys) FillHistory(key);
         CollectionViewSource.GetDefaultView(_photos).Filter = o => o is PhotoItem p && IsVisible(p);
         Loaded += async (_, _) =>
         {
@@ -89,6 +90,7 @@ public partial class MainWindow : Window
         ArchiveBox.Text = folder;
         _settings.ArchiveFolder = folder;
         _settings.Save();
+        RememberHistory("Archive");
 
         try
         {
@@ -225,7 +227,66 @@ public partial class MainWindow : Window
     {
         string q = SearchBox.Text.Trim();
         if (q.Length == 0 || !_mapReady) return;
+        RememberHistory("Search");
         await Map.CoreWebView2.ExecuteScriptAsync($"searchPlace({JsonSerializer.Serialize(q)})");
+    }
+
+    // ---------- Verlauf der Eingabefelder (Aufklappliste) ----------
+
+    private static readonly string[] HistoryKeys = { "Source", "Target", "Pattern", "State", "Place", "Search", "Archive" };
+    private bool _historyUpdating;
+
+    private ComboBox HistoryBox(string key) => key switch
+    {
+        "Source" => SourceBox,
+        "Target" => TargetBox,
+        "Pattern" => PatternBox,
+        "State" => StateBox,
+        "Place" => PlaceBox,
+        "Search" => SearchBox,
+        _ => ArchiveBox
+    };
+
+    private void FillHistory(string key)
+    {
+        var box = HistoryBox(key);
+        string keep = box.Text;
+        _historyUpdating = true;
+        box.Items.Clear();
+        foreach (var v in _settings.GetHistory(key)) box.Items.Add(v);
+        box.Text = keep;
+        _historyUpdating = false;
+    }
+
+    // Merkt sich den aktuellen Wert des Feldes und zeigt ihn künftig in der Aufklappliste.
+    private void RememberHistory(string key)
+    {
+        string text = HistoryBox(key).Text.Trim();
+        if (text.Length == 0) return;
+        _settings.AddHistory(key, text);
+        _settings.Save();
+        FillHistory(key);
+    }
+
+    private async void Source_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_historyUpdating || e.AddedItems.Count == 0 || e.AddedItems[0] is not string s) return;
+        SourceBox.Text = s;
+        await TryLoadSourceAsync();
+    }
+
+    private async void ArchiveBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_historyUpdating || e.AddedItems.Count == 0 || e.AddedItems[0] is not string s) return;
+        ArchiveBox.Text = s;
+        await RefreshArchiveAsync(false);
+    }
+
+    private async void SearchBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_historyUpdating || e.AddedItems.Count == 0 || e.AddedItems[0] is not string s) return;
+        SearchBox.Text = s;
+        await SearchAsync();
     }
 
     // ---------- Formatfilter ----------
@@ -346,6 +407,7 @@ public partial class MainWindow : Window
         _loadedSource = p;
         _settings.LastSourceFolder = p;
         _settings.Save();
+        RememberHistory("Source");
 
         if (string.IsNullOrWhiteSpace(TargetBox.Text))
             TargetBox.Text = Path.Combine(p, "Getaggt");
@@ -589,6 +651,7 @@ public partial class MainWindow : Window
         double lat = _lat.Value, lon = _lon.Value;
         TargetBox.Text = NormalizePath(TargetBox.Text);
         string target = TargetBox.Text, pattern = PatternBox.Text, state = StateBox.Text, place = PlaceBox.Text;
+        foreach (var k in new[] { "Target", "Pattern", "State", "Place" }) RememberHistory(k);
 
         ApplyButton.IsEnabled = false;
         Progress.Maximum = selected.Count;
