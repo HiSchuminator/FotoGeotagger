@@ -1029,7 +1029,33 @@ public partial class MainWindow : Window
     private void RememberDate(DateTime value)
     {
         _settings.LastDate = value;
+        _settings.DateHistory.RemoveAll(d => d == value);
+        _settings.DateHistory.Insert(0, value);
+        if (_settings.DateHistory.Count > 10) _settings.DateHistory.RemoveRange(10, _settings.DateHistory.Count - 10);
         _settings.Save();
+    }
+
+    // Aufklapp-Liste mit den zuletzt benutzten Aufnahmedaten
+    private void DateHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var d in _settings.DateHistory)
+        {
+            var value = d;
+            var item = new MenuItem { Header = value.ToString("dd.MM.yyyy  HH:mm:ss") };
+            item.Click += (_, _) =>
+            {
+                _updatingDate = true;
+                DatePick.SelectedDate = value.Date;
+                TimeBox.Text = value.ToString("HH:mm:ss");
+                _updatingDate = false;
+                ApplyDateToSelected(); // gilt für die ausgewählten Fotos
+            };
+            menu.Items.Add(item);
+        }
+        if (_settings.DateHistory.Count == 0)
+            menu.Items.Add(new MenuItem { Header = "Noch keine Daten benutzt", IsEnabled = false });
+        menu.IsOpen = true;
     }
 
     // Änderung gilt für das gewählte Foto; das Datum wird gemerkt.

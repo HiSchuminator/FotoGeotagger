@@ -90,7 +90,7 @@ public class HelpWindow : Window
         {
             "• Unter der Vorschau steht Datum und Uhrzeit des gewählten Fotos. Beides lässt sich ändern.",
             "• „Auf markierte“ übernimmt den Wert für alle ausgewählten Fotos. Das Datum wird nur geschrieben, wenn es geändert wurde oder im Foto fehlte.",
-            "• Das zuletzt benutzte Datum wird gemerkt."
+            "• Das zuletzt benutzte Datum wird gemerkt. Der kleine Pfeil „▾“ neben dem Kalender klappt die letzten 10 benutzten Aufnahmedaten (mit Uhrzeit) auf. Ein Klick darauf übernimmt Datum und Uhrzeit für die ausgewählten Fotos."
         }),
         ("Orte von anderen Fotos übernehmen", new[]
         {

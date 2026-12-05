@@ -117,9 +117,11 @@
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Auf markierte" Margin="6,0,0,0" Click="DateToChecked_Click"
                                 ToolTip="Datum und Uhrzeit auf alle markierten Fotos übertragen"/>
-                        <TextBox DockPanel.Dock="Right" x:Name="TimeBox" Width="76" Margin="6,0,0,0" Text="12:00:00"
+                        <TextBox DockPanel.Dock="Right" x:Name="TimeBox" Width="70" Margin="4,0,0,0" Text="12:00:00"
                                  FontFamily="Consolas" TextAlignment="Center" LostFocus="TimeBox_LostFocus" KeyDown="TimeBox_KeyDown"
                                  ToolTip="Uhrzeit (HH:mm:ss)"/>
+                        <Button DockPanel.Dock="Right" Content="▾" Padding="5,3" Margin="4,0,0,0" Click="DateHistory_Click"
+                                ToolTip="Zuletzt benutzte Aufnahmedaten (die letzten 10) zur Auswahl"/>
                         <DatePicker x:Name="DatePick" SelectedDateChanged="DatePick_Changed" VerticalContentAlignment="Center"/>
                     </DockPanel>
                 </StackPanel>

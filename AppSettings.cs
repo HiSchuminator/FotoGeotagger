@@ -15,6 +15,8 @@ public class AppSettings
     public string LastSourceFolder { get; set; } = "";
     public string ArchiveFolder { get; set; } = "";
     public DateTime? LastDate { get; set; }
+    // Zuletzt benutzte Aufnahmedaten mit Uhrzeit (neueste zuerst, höchstens 10)
+    public List<DateTime> DateHistory { get; set; } = new();
     // Zeitfenster für "Nach Zeit zuordnen" in Minuten
     public int TimeWindowMinutes { get; set; } = 30;
     // Größter Abstand zum GPX-Track in Minuten

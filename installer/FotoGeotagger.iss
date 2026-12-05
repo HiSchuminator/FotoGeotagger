@@ -3,7 +3,7 @@
 ; Installiert pro Benutzer (ohne Administratorrechte) nach %LOCALAPPDATA%\Programs\Foto-Geotagger.
 
 #define AppName "Foto-Geotagger"
-#define AppVersion "1.5"
+#define AppVersion "1.6"
 #define AppExe "FotoGeotagger.exe"
 
 [Setup]
@@ -44,6 +44,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{#AppName} jetzt starten"; Flags: nowait postinstall skipifsilent
+
 
 
 
