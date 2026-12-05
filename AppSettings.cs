@@ -3,6 +3,13 @@ using System.Text.Json;
 
 namespace FotoGeotagger;
 
+public class Favorite
+{
+    public string Name { get; set; } = "";
+    public double Lat { get; set; }
+    public double Lon { get; set; }
+}
+
 public class AppSettings
 {
     public string LastSourceFolder { get; set; } = "";
@@ -12,6 +19,13 @@ public class AppSettings
     public int TimeWindowMinutes { get; set; } = 30;
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
+
+    // Datei-Änderungs- und Erstelldatum auf das Aufnahmedatum setzen
+    public bool SetFileDate { get; set; }
+    // Ansicht der Fotoliste: 0 Groß, 1 Mittel, 2 Klein, 3 Mini
+    public int ListSize { get; set; }
+    // Gespeicherte Lieblingsorte
+    public List<Favorite> Favorites { get; set; } = new();
 
     // Zuletzt eingegebene Werte je Eingabefeld (neueste zuerst).
     public Dictionary<string, List<string>> History { get; set; } = new();

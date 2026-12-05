@@ -31,6 +31,9 @@ EXIF-Daten geschrieben. Die Fotos werden in einen Zielordner gespeichert, die Or
 - Option "Originale umbenennen und überschreiben (keine Kopie)": taggt und benennt die Originale direkt um, mit roter
   Warnung, Rückfrage und Arbeitskopie (bei Fehlern bleibt das Original unverändert). Nicht rückgängig zu machen.
 - Moderne, abgerundete Buttons; Protokoll und Anleitung dezent ohne Rahmen
+- Fotoliste in eigener Spalte, Spaltenbreiten verschiebbar; Ansicht umschaltbar (Groß, Mittel, Klein, Mini) für mehr Fotos auf einmal
+- Option "Dateidatum auf Aufnahmedatum setzen" (Änderungs- und Erstelldatum der geschriebenen Dateien)
+- Favoriten: häufige Orte speichern, per Klick als Pin setzen, löschen (Button "★ Favoriten")
 - Protokoll (`protokoll.csv`) und "Letzten Lauf rückgängig" (erzeugte Fotos landen im Papierkorb)
 - Grüne Pins zeigen die Fotos mit GPS im Quellordner, "Alle Orte" zoomt auf rote und grüne Pins
 - Kartenstil umschaltbar (Straßenkarte, Satellit, Gelände) und Ebenen ein- oder ausblendbar (Symbol oben rechts)
@@ -52,6 +55,16 @@ Einzelne EXE erzeugen:
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 ```
+
+Installer (Setup.exe) erzeugen, benötigt Inno Setup 6:
+
+```powershell
+powershell -File installer\build.ps1
+```
+
+Ergebnis: `installer\Output\FotoGeotagger-Setup.exe` (rund 70 MB, Installation pro Benutzer ohne Administratorrechte,
+Startmenü-Eintrag, optional Desktop-Symbol, Deinstallation über die Windows-Einstellungen). Die Setup-Datei gehört
+nicht ins Repository (zu groß, in `.gitignore`).
 
 Der Ordner `Web` (Karte) muss neben der EXE liegen, er wird beim Veröffentlichen mitkopiert.
 

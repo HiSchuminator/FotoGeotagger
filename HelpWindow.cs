@@ -35,6 +35,9 @@ public class HelpWindow : Window
         }),
         ("Fotoliste und Formate", new[]
         {
+            "• Die Fotoliste hat eine eigene Spalte zwischen Funktionen und Karte. Die Trennlinien links und rechts davon lassen sich mit der Maus verschieben.",
+            "• „Ansicht“ stellt die Größe um: Groß (Liste mit Namen), Mittel, Klein und Mini (Kacheln, damit viele Fotos auf einmal sichtbar sind). Die Wahl wird gemerkt.",
+            "• Bei den Kacheln zeigt der Streifen unten das GPS an: grün = GPS vorhanden. Den Namen sieht man per Mauszeiger.",
             "• Die Haken über der Liste blenden JPG, TIFF und PNG ein oder aus. HEIC, GIF und BMP werden nicht unterstützt.",
             "• Haken setzen: Klick auf das Kästchen, „Alle wählen“, oder mit Leertaste für alle ausgewählten Zeilen.",
             "• Mehrfachauswahl: Shift-Klick wählt einen Bereich, Strg-Klick einzelne Fotos.",
@@ -52,6 +55,7 @@ public class HelpWindow : Window
         {
             "• Klick auf die Karte setzt den Pin. Den Pin kannst du ziehen, um ihn zu verschieben.",
             "• „Pin entfernen“ oder Rechtsklick auf den Pin löscht ihn wieder.",
+            "• „★ Favoriten“: Häufige Orte speichern und später per Klick als Pin setzen. Im Menü: Favorit wählen, „Aktuellen Pin als Favorit speichern …“ oder „Favorit löschen“.",
             "• „Zum Pin“ zoomt auf den Pin, ohne Pin auf die Startansicht (Berlin).",
             "• Suche: Ort oder Adresse ins Suchfeld schreiben und „Suchen“ klicken. Die Karte springt hin und setzt den Pin.",
             "• Symbol oben rechts auf der Karte: Kartenstil (Straßenkarte, Satellit, Gelände) wechseln und Ebenen ein- oder ausblenden."
@@ -80,6 +84,7 @@ public class HelpWindow : Window
         ("Schreiben, Protokoll, Rückgängig", new[]
         {
             "• „Standort auf Fotos anwenden“ zeigt zuerst eine Vorschau mit neuem Namen, Datum, Ort und Koordinaten. Erst „Jetzt schreiben“ legt Dateien an.",
+            "• Option „Dateidatum auf Aufnahmedatum setzen“: Änderungs- und Erstelldatum der geschriebenen Dateien werden auf das Aufnahmedatum gesetzt, damit die Sortierung im Explorer stimmt. Die Einstellung wird gemerkt.",
             "• Geschrieben werden GPS-Position und gegebenenfalls das Aufnahmedatum (EXIF). Die Originale bleiben unverändert.",
             "• Option „Originale umbenennen und überschreiben (keine Kopie)“ (unter dem Zielordner): Die Originalfotos werden selbst getaggt und umbenannt, der Zielordner wird nicht benutzt.",
             "   Das lässt sich nicht rückgängig machen. Vorher gibt es eine rote Warnung in der Vorschau und eine zusätzliche Rückfrage. Gesperrte Dateien bleiben unverändert.",

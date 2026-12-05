@@ -1,0 +1,46 @@
+; Inno-Setup-Skript für Foto-Geotagger.
+; Voraussetzung: vorher "dotnet publish ... -o publish" ausführen (siehe README), dann installer\build.ps1 starten.
+; Installiert pro Benutzer (ohne Administratorrechte) nach %LOCALAPPDATA%\Programs\Foto-Geotagger.
+
+#define AppName "Foto-Geotagger"
+#define AppVersion "1.0"
+#define AppExe "FotoGeotagger.exe"
+
+[Setup]
+AppId={{6F1C3D2B-8A47-4C0E-9B55-1A2B3C4D5E6F}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=Foto-Geotagger
+DefaultDirName={autopf}\{#AppName}
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+OutputDir=Output
+OutputBaseFilename=FotoGeotagger-Setup
+SetupIconFile=..\app.ico
+UninstallDisplayIcon={app}\{#AppExe}
+Compression=lzma2/fast
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+
+[Languages]
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Symbol auf dem Desktop anlegen"; GroupDescription: "Zusätzliche Symbole:"; Flags: unchecked
+
+[Files]
+Source: "..\publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\Web\*"; DestDir: "{app}\Web"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\publish\Beispielbilder\*"; DestDir: "{app}\Beispielbilder"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\{#AppName} deinstallieren"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "{#AppName} jetzt starten"; Flags: nowait postinstall skipifsilent

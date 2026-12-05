@@ -331,6 +331,8 @@ public partial class MainWindow : Window
         if (_settings.Formats != null)
             _enabledFormats = new HashSet<string>(_settings.Formats.Where(f => ImageFormats.Names.Contains(f)));
         SyncFormatBoxes();
+        FileDateBox.IsChecked = _settings.SetFileDate;
+        ApplyListSize(_settings.ListSize);
     }
 
     private void SyncFormatBoxes()
@@ -1123,6 +1125,17 @@ public partial class MainWindow : Window
         Progress.Value = 0;
         int ok = 0, failed = 0;
         var written = new List<LogEntry>();
+        bool setFileDate = FileDateBox.IsChecked == true;
+        void StampFileDate(string path, DateTime date)
+        {
+            if (!setFileDate) return;
+            try
+            {
+                File.SetCreationTime(path, date);
+                File.SetLastWriteTime(path, date);
+            }
+            catch { /* Dateidatum ist Zugabe, darf das Schreiben nicht scheitern lassen */ }
+        }
 
         try
         {
@@ -1168,6 +1181,7 @@ public partial class MainWindow : Window
                                 try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* egal */ }
                                 throw;
                             }
+                            StampFileDate(item.Dest, item.Date);
                             return;
                         }
 
@@ -1182,6 +1196,7 @@ public partial class MainWindow : Window
                             try { File.Delete(item.Dest); } catch { /* egal */ }
                             throw;
                         }
+                        StampFileDate(item.Dest, item.Date);
                     });
 
                     photo.Status = "→ " + Path.GetFileName(item.Dest);
@@ -1224,6 +1239,108 @@ public partial class MainWindow : Window
             ? $"{ok} Fotos getaggt und in {target} gespeichert. Die Originale blieben unverändert."
             : $"{ok} Fotos getaggt, {failed} mit Fehler.";
         ApplyButton.IsEnabled = true;
+    }
+
+    // ---------- Größe der Fotoliste ----------
+
+    private void ListSize_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button b && int.TryParse(b.Tag?.ToString(), out int level))
+        {
+            _settings.ListSize = level;
+            _settings.Save();
+            ApplyListSize(level);
+        }
+    }
+
+    private void ApplyListSize(int level)
+    {
+        level = Math.Clamp(level, 0, 3);
+        PhotoList.ItemTemplate = (DataTemplate)FindResource(level == 0 ? "TplList" : "TplTile" + level);
+        PhotoList.ItemsPanel = (ItemsPanelTemplate)FindResource(level == 0 ? "PanelStack" : "PanelWrap");
+        PhotoList.ItemContainerStyle = null;
+        var style = new Style(typeof(ListBoxItem));
+        style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(level == 0 ? 4 : level == 1 ? 3 : 2)));
+        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(level == 0 ? 0 : 1)));
+        PhotoList.ItemContainerStyle = style;
+
+        foreach (var b in SizeButtons.Children.OfType<Button>())
+        {
+            bool on = b.Tag?.ToString() == level.ToString();
+            b.Background = on ? new SolidColorBrush(Color.FromRgb(0xDC, 0xE9, 0xF7)) : Brushes.White;
+            b.BorderBrush = on ? (Brush)FindResource("Accent") : new SolidColorBrush(Color.FromRgb(0xCF, 0xD4, 0xDA));
+        }
+    }
+
+    private void FileDate_Changed(object sender, RoutedEventArgs e)
+    {
+        _settings.SetFileDate = FileDateBox.IsChecked == true;
+        _settings.Save();
+    }
+
+    // ---------- Favoriten ----------
+
+    private void Favorites_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+        foreach (var fav in _settings.Favorites)
+        {
+            var f = fav;
+            var item = new MenuItem { Header = f.Name.Replace("_", "__") };
+            item.Click += async (_, _) =>
+            {
+                try
+                {
+                    await _mapReadyTcs.Task;
+                    await Map.CoreWebView2.ExecuteScriptAsync(
+                        $"setMarker({f.Lat.ToString("R", inv)}, {f.Lon.ToString("R", inv)})");
+                }
+                catch { /* Karte nicht verfügbar */ }
+            };
+            menu.Items.Add(item);
+        }
+        if (_settings.Favorites.Count == 0)
+            menu.Items.Add(new MenuItem { Header = "Noch keine Favoriten gespeichert", IsEnabled = false });
+
+        menu.Items.Add(new Separator());
+
+        var save = new MenuItem { Header = "Aktuellen Pin als Favorit speichern …", IsEnabled = _lat != null && _lon != null };
+        save.Click += (_, _) =>
+        {
+            if (_lat is not double la || _lon is not double lo) return;
+            var dlg = new InputWindow(this, "Favorit speichern", "Name des Ortes:",
+                string.IsNullOrWhiteSpace(PlaceBox.Text) ? "" : PlaceBox.Text);
+            if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.Value)) return;
+            string name = dlg.Value.Trim();
+            _settings.Favorites.RemoveAll(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+            _settings.Favorites.Add(new Favorite { Name = name, Lat = la, Lon = lo });
+            _settings.Favorites = _settings.Favorites.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            _settings.Save();
+            StatusText.Text = $"Favorit „{name}“ gespeichert.";
+        };
+        menu.Items.Add(save);
+
+        if (_settings.Favorites.Count > 0)
+        {
+            var del = new MenuItem { Header = "Favorit löschen" };
+            foreach (var fav in _settings.Favorites)
+            {
+                var f = fav;
+                var d = new MenuItem { Header = f.Name.Replace("_", "__") };
+                d.Click += (_, _) =>
+                {
+                    _settings.Favorites.Remove(f);
+                    _settings.Save();
+                    StatusText.Text = $"Favorit „{f.Name}“ gelöscht.";
+                };
+                del.Items.Add(d);
+            }
+            menu.Items.Add(del);
+        }
+        menu.IsOpen = true;
     }
 
     private void Overwrite_Changed(object sender, RoutedEventArgs e)
