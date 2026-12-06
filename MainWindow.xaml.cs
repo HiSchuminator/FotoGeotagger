@@ -380,7 +380,8 @@ public partial class MainWindow : Window
         _subInit = true;
         SubfolderBox.IsChecked = _settings.IncludeSubfolders;
         _subInit = false;
-        bool wantPlaceText = _settings.WritePlaceText, wantFileDate = _settings.SetFileDate;
+        bool wantPlaceText = _settings.WritePlaceText, wantFileDate = _settings.SetFileDate, wantKeep = _settings.KeepExifDate;
+        KeepDateBox.IsChecked = wantKeep;
         PlaceTextBox.IsChecked = wantPlaceText;
         FileDateBox.IsChecked = wantFileDate;
         ApplyView();
@@ -1210,9 +1211,13 @@ public partial class MainWindow : Window
 
     private void SelectAll_Click(object sender, MouseButtonEventArgs e)
     {
-        var vis = Visible.ToList();
-        bool all = vis.All(p => p.IsChecked);
-        foreach (var p in vis) p.IsChecked = !all;
+        foreach (var p in Visible.ToList()) p.IsChecked = true;
+        UpdateExample();
+    }
+
+    private void SelectNone_Click(object sender, MouseButtonEventArgs e)
+    {
+        foreach (var p in Visible.ToList()) p.IsChecked = false;
         UpdateExample();
     }
 
@@ -1252,6 +1257,7 @@ public partial class MainWindow : Window
     private async Task<List<PlanItem>> BuildPlanAsync(List<PhotoItem> selected, string target, string pattern, bool overwrite,
                                                       bool rename = true)
     {
+        bool keepDate = KeepDateBox.IsChecked == true;
         var plan = new List<PlanItem>();
         var counters = new Dictionary<string, int>();
         var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1288,7 +1294,7 @@ public partial class MainWindow : Window
                 // Nur taggen: Originale behalten ihren Namen und Ort im Ordner.
                 reserved.Add(photo.Path);
                 plan.Add(new PlanItem(photo, photo.Path, lat, lon, state, place, photo.DateTaken,
-                                      photo.DateEdited || !photo.HasExifDate, country));
+                                      !keepDate && (photo.DateEdited || !photo.HasExifDate), country));
                 continue;
             }
 
@@ -1316,7 +1322,7 @@ public partial class MainWindow : Window
 
             // Aufnahmedatum nur schreiben, wenn es geändert wurde oder im Foto fehlte.
             plan.Add(new PlanItem(photo, dest, lat, lon, state, place, photo.DateTaken,
-                                  photo.DateEdited || !photo.HasExifDate, country));
+                                  !keepDate && (photo.DateEdited || !photo.HasExifDate), country));
         }
         return plan;
     }
@@ -1703,6 +1709,7 @@ public partial class MainWindow : Window
     {
         _settings.SetFileDate = FileDateBox.IsChecked == true;
         _settings.WritePlaceText = PlaceTextBox.IsChecked == true;
+        _settings.KeepExifDate = KeepDateBox.IsChecked == true;
         _settings.Save();
     }
 

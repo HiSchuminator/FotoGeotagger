@@ -73,6 +73,10 @@
                               ToolTip="Setzt Änderungs- und Erstelldatum der geschriebenen Dateien auf das Aufnahmedatum, damit die Sortierung im Explorer stimmt.">
                         <TextBlock Text="Dateidatum auf Aufnahmedatum setzen" TextWrapping="Wrap"/>
                     </CheckBox>
+                    <CheckBox x:Name="KeepDateBox" Margin="0,6,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
+                              ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn du oben ein anderes Datum eingestellt hast.">
+                        <TextBlock Text="Aufnahmedatum im Foto nicht ändern (nur GPS schreiben)" TextWrapping="Wrap"/>
+                    </CheckBox>
                     <CheckBox x:Name="PlaceTextBox" Margin="0,6,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
                               ToolTip="Schreibt Stadt, Bundesland und Land zusätzlich als Beschriftung und Stichwörter in JPG-Fotos (IPTC). So findest du die Fotos in Windows, Lightroom oder Google Fotos auch über den Ortsnamen.">
                         <TextBlock Text="Ortsnamen als Stichwörter ins Foto schreiben (JPG)" TextWrapping="Wrap"/>
@@ -156,8 +160,12 @@
                               Content="Nur Fotos ohne GPS anzeigen"
                               ToolTip="Blendet alle Fotos aus, die bereits einen Standort haben"/>
                     <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Accent}" Cursor="Hand" Margin="10,0,0,0"
+                                   Text="Alle abwählen" MouseLeftButtonUp="SelectNone_Click"
+                                   ToolTip="Haken bei allen angezeigten Fotos entfernen"/>
                         <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Accent}" Cursor="Hand"
-                                   Text="Alle wählen" MouseLeftButtonUp="SelectAll_Click"/>
+                                   Text="Alle anwählen" MouseLeftButtonUp="SelectAll_Click"
+                                   ToolTip="Alle angezeigten Fotos anhaken"/>
                         <TextBlock x:Name="CountText" Text="Fotos (0)" Foreground="{StaticResource Muted}"/>
                     </DockPanel>
                     <WrapPanel Margin="0,6,0,0">

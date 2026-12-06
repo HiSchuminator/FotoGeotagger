@@ -23,6 +23,8 @@ public class HelpWindow : Window
         {
             "• Quell-, Ziel- und Archivordner lassen sich per Button wählen oder als Pfad einfügen (Strg+V).",
             "• Der letzte Quellordner wird beim nächsten Start wieder geladen.",
+            "• „Alle anwählen“ / „Alle abwählen“ über der Fotoliste setzen oder entfernen den Haken bei allen angezeigten Fotos.",
+            "• „Aufnahmedatum im Foto nicht ändern (nur GPS schreiben)“: Es werden nur die GPS-Daten geschrieben, das Datum im Foto bleibt wie es ist.",
             "• Doppelklick auf ein Foto in der Liste öffnet es groß in einem eigenen Fenster (90 % des Bildschirms). Zoom per Mausrad oder +/−, Verschieben per Ziehen oder Pfeiltasten, Doppelklick oder 0 = einpassen, 1 = 100 %, Esc schließt es.",
             "• „Wählen …“ bietet zwei Wege: „Ordner wählen“ (zeigt alle Bilder des Ordners) oder „Über ein Foto wählen“ (du wählst eine Bilddatei, es wird ihr Ordner geladen).",
             "• Das Häkchen „Unterordner einbeziehen“ listet auch alle Bilder in Unterordnern auf; der Unterordner steht dann in der Liste beim Foto. Der Zielordner „Getaggt“ wird dabei übersprungen.",

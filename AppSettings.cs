@@ -25,6 +25,7 @@ public class AppSettings
     public int GpxGapMinutes { get; set; } = 30;
     // Ortsnamen als Stichwörter/IPTC in JPG-Dateien schreiben
     public bool WritePlaceText { get; set; } = true;
+    public bool KeepExifDate { get; set; } = false;
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
 
