@@ -99,3 +99,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Doppelklick auf ein Foto oeffnet es gross (90 % des Bildschirms) (v1.8).
 
 - Option "Aufnahmedatum im Foto nicht aendern (nur GPS schreiben)" sowie "Alle anwaehlen / Alle abwaehlen" (v1.10).
+
+- Optionen links in Gruppen; letzter Stand (Optionen, Formate, Fenster, Spaltenbreiten) bleibt beim Neustart erhalten (v1.11).

@@ -6,6 +6,11 @@
         WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="#F7F7F7"
         AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
     <Window.Resources>
+        <Style x:Key="GroupHead" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+        </Style>
         <ItemsPanelTemplate x:Key="PanelStack">
             <VirtualizingStackPanel/>
         </ItemsPanelTemplate>
@@ -40,6 +45,7 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                    <StackPanel Margin="0,0,0,6"><TextBlock Text="QUELLE" Style="{StaticResource GroupHead}"/><Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/></StackPanel>
                     <TextBlock Text="Quellordner" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Wählen …" Margin="6,0,0,0" Click="BrowseSource_Click"
@@ -55,6 +61,7 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                    <StackPanel Margin="0,0,0,6"><TextBlock Text="ZIEL" Style="{StaticResource GroupHead}"/><Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/></StackPanel>
                     <TextBlock Text="Zielordner" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Wählen …" Margin="6,0,0,0" Click="BrowseTarget_Click"/>
@@ -69,10 +76,7 @@
                               ToolTip="Aus: Die Originale behalten ihren Dateinamen, es werden nur Ort und Datum eingetragen. An: Sie werden zusätzlich nach dem Namensformat umbenannt.">
                         <TextBlock Text="Dabei nach Namensformat umbenennen" TextWrapping="Wrap"/>
                     </CheckBox>
-                    <CheckBox x:Name="FileDateBox" Margin="0,6,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
-                              ToolTip="Setzt Änderungs- und Erstelldatum der geschriebenen Dateien auf das Aufnahmedatum, damit die Sortierung im Explorer stimmt.">
-                        <TextBlock Text="Dateidatum auf Aufnahmedatum setzen" TextWrapping="Wrap"/>
-                    </CheckBox>
+                    <StackPanel Margin="0,10,0,6"><TextBlock Text="BEIM SCHREIBEN" Style="{StaticResource GroupHead}"/><Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/></StackPanel>
                     <CheckBox x:Name="KeepDateBox" Margin="0,6,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
                               ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn du oben ein anderes Datum eingestellt hast.">
                         <TextBlock Text="Aufnahmedatum im Foto nicht ändern (nur GPS schreiben)" TextWrapping="Wrap"/>
@@ -81,9 +85,14 @@
                               ToolTip="Schreibt Stadt, Bundesland und Land zusätzlich als Beschriftung und Stichwörter in JPG-Fotos (IPTC). So findest du die Fotos in Windows, Lightroom oder Google Fotos auch über den Ortsnamen.">
                         <TextBlock Text="Ortsnamen als Stichwörter ins Foto schreiben (JPG)" TextWrapping="Wrap"/>
                     </CheckBox>
+                    <CheckBox x:Name="FileDateBox" Margin="0,6,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
+                              ToolTip="Setzt Änderungs- und Erstelldatum der geschriebenen Dateien auf das Aufnahmedatum, damit die Sortierung im Explorer stimmt.">
+                        <TextBlock Text="Dateidatum auf Aufnahmedatum setzen" TextWrapping="Wrap"/>
+                    </CheckBox>
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Margin="0,0,0,10">
+                    <StackPanel Margin="0,0,0,6"><TextBlock Text="DATEINAME" Style="{StaticResource GroupHead}"/><Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/></StackPanel>
                     <TextBlock Text="Namensformat" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
                     <ComboBox x:Name="PatternBox" Text="YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX"
                               FontFamily="Consolas" TextBoxBase.TextChanged="Naming_Changed"/>
@@ -93,7 +102,9 @@
                     </TextBlock>
                 </StackPanel>
 
-                <Grid Grid.Row="3" Margin="0,0,0,10">
+                <StackPanel Grid.Row="3" Margin="0,0,0,10">
+                <StackPanel Margin="0,0,0,6"><TextBlock Text="ORT UND AUFNAHMEDATUM" Style="{StaticResource GroupHead}"/><Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/></StackPanel>
+                <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="10"/>
@@ -108,6 +119,7 @@
                         <ComboBox x:Name="PlaceBox" TextBoxBase.TextChanged="Naming_Changed"/>
                     </StackPanel>
                 </Grid>
+                </StackPanel>
 
                 <Border x:Name="PreviewBox" Grid.Row="5" MinHeight="170" Margin="0,4,0,0" Background="#EEEEEE"
                         BorderBrush="{StaticResource Line}" BorderThickness="1" ClipToBounds="True"

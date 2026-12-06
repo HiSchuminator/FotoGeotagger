@@ -26,6 +26,21 @@ public class AppSettings
     // Ortsnamen als Stichwörter/IPTC in JPG-Dateien schreiben
     public bool WritePlaceText { get; set; } = true;
     public bool KeepExifDate { get; set; } = false;
+    // Letzter Stand der Oberfläche (wird beim Beenden gespeichert und beim Start wiederhergestellt)
+    public bool Overwrite { get; set; }
+    public bool RenameOnOverwrite { get; set; } = true;
+    public bool NoGpsOnly { get; set; }
+    public string TargetFolder { get; set; } = "";
+    public string NamePattern { get; set; } = "";
+    public string StateText { get; set; } = "";
+    public string PlaceText { get; set; } = "";
+    public double? WinLeft { get; set; }
+    public double? WinTop { get; set; }
+    public double? WinWidth { get; set; }
+    public double? WinHeight { get; set; }
+    public bool WinMaximized { get; set; } = true;
+    public double? ColLeft { get; set; }
+    public double? ColList { get; set; }
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
 

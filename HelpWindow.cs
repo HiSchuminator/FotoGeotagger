@@ -22,6 +22,8 @@ public class HelpWindow : Window
         ("Ordner und Eingabefelder", new[]
         {
             "• Quell-, Ziel- und Archivordner lassen sich per Button wählen oder als Pfad einfügen (Strg+V).",
+            "• Die Optionen links sind in Gruppen sortiert: Quelle, Ziel, Beim Schreiben, Dateiname, Ort und Aufnahmedatum.",
+            "• Beim Beenden wird der letzte Stand gespeichert und beim nächsten Start wiederhergestellt: Ordner, alle Haken, Namensformat, Bundesland/Ort, Fotofilter, Ansicht sowie Fenstergröße und Spaltenbreiten.",
             "• Der letzte Quellordner wird beim nächsten Start wieder geladen.",
             "• „Alle anwählen“ / „Alle abwählen“ über der Fotoliste setzen oder entfernen den Haken bei allen angezeigten Fotos.",
             "• „Aufnahmedatum im Foto nicht ändern (nur GPS schreiben)“: Es werden nur die GPS-Daten geschrieben, das Datum im Foto bleibt wie es ist.",

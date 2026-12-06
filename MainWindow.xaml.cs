@@ -29,6 +29,8 @@ public partial class MainWindow : Window
         PhotoList.ItemsSource = _photos;
         InitFormats();
         foreach (var key in HistoryKeys) FillHistory(key);
+        RestoreUiState();
+        Closing += (_, _) => SaveUiState();
         CollectionViewSource.GetDefaultView(_photos).Filter = o => o is PhotoItem p && IsVisible(p);
         Loaded += async (_, _) =>
         {
@@ -42,6 +44,57 @@ public partial class MainWindow : Window
     }
 
     private readonly AppSettings _settings = AppSettings.Load();
+
+    // Stellt Fenster, Spaltenbreiten und alle Optionen des letzten Starts wieder her.
+    private void RestoreUiState()
+    {
+        var s = _settings;
+        if (s.WinWidth is double w && s.WinHeight is double h && s.WinLeft is double l && s.WinTop is double t
+            && w >= MinWidth && h >= MinHeight
+            && l + 100 > SystemParameters.VirtualScreenLeft && l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100
+            && t >= SystemParameters.VirtualScreenTop - 10 && t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 100)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = l; Top = t; Width = w; Height = h;
+        }
+        WindowState = s.WinMaximized ? WindowState.Maximized : WindowState.Normal;
+
+        if (Content is Grid root && root.ColumnDefinitions.Count >= 3)
+        {
+            if (s.ColLeft is double c0 && c0 >= 280 && c0 <= 700) root.ColumnDefinitions[0].Width = new GridLength(c0);
+            if (s.ColList is double c2 && c2 >= 220 && c2 <= 1200) root.ColumnDefinitions[2].Width = new GridLength(c2);
+        }
+
+        if (!string.IsNullOrWhiteSpace(s.NamePattern)) PatternBox.Text = s.NamePattern;
+        TargetBox.Text = s.TargetFolder;
+        StateBox.Text = s.StateText;
+        PlaceBox.Text = s.PlaceText;
+        RenameBox.IsChecked = s.RenameOnOverwrite;
+        OverwriteBox.IsChecked = s.Overwrite;
+        NoGpsOnlyBox.IsChecked = s.NoGpsOnly;
+        _noGpsOnly = s.NoGpsOnly;
+    }
+
+    private void SaveUiState()
+    {
+        var s = _settings;
+        s.Overwrite = OverwriteBox.IsChecked == true;
+        s.RenameOnOverwrite = RenameBox.IsChecked == true;
+        s.NoGpsOnly = NoGpsOnlyBox.IsChecked == true;
+        s.TargetFolder = TargetBox.Text;
+        s.NamePattern = PatternBox.Text;
+        s.StateText = StateBox.Text;
+        s.PlaceText = PlaceBox.Text;
+        s.WinMaximized = WindowState == WindowState.Maximized;
+        var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        if (b.Width > 0 && b.Height > 0) { s.WinLeft = b.Left; s.WinTop = b.Top; s.WinWidth = b.Width; s.WinHeight = b.Height; }
+        if (Content is Grid root && root.ColumnDefinitions.Count >= 3)
+        {
+            s.ColLeft = root.ColumnDefinitions[0].ActualWidth;
+            s.ColList = root.ColumnDefinitions[2].ActualWidth;
+        }
+        s.Save();
+    }
     private readonly TaskCompletionSource _mapReadyTcs = new();
     private CancellationTokenSource? _archiveCts;
 
