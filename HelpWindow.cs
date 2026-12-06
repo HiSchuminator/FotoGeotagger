@@ -23,7 +23,7 @@ public class HelpWindow : Window
         {
             "• Quell-, Ziel- und Archivordner lassen sich per Button wählen oder als Pfad einfügen (Strg+V).",
             "• Der letzte Quellordner wird beim nächsten Start wieder geladen.",
-            "• Doppelklick auf ein Foto in der Liste öffnet es groß in einem eigenen Fenster (90 % des Bildschirms). Esc schließt es.",
+            "• Doppelklick auf ein Foto in der Liste öffnet es groß in einem eigenen Fenster (90 % des Bildschirms). Zoom per Mausrad oder +/−, Verschieben per Ziehen oder Pfeiltasten, Doppelklick oder 0 = einpassen, 1 = 100 %, Esc schließt es.",
             "• „Wählen …“ bietet zwei Wege: „Ordner wählen“ (zeigt alle Bilder des Ordners) oder „Über ein Foto wählen“ (du wählst eine Bilddatei, es wird ihr Ordner geladen).",
             "• Das Häkchen „Unterordner einbeziehen“ listet auch alle Bilder in Unterordnern auf; der Unterordner steht dann in der Liste beim Foto. Der Zielordner „Getaggt“ wird dabei übersprungen.",
             "• Netzlaufwerke und NAS (Laufwerksbuchstabe oder UNC-Pfad) funktionieren. Große Ordner werden mit Fortschrittsanzeige gelesen. Getaggt wird erst auf dem lokalen Rechner, dann ans Ziel kopiert. Ist das Laufwerk nicht erreichbar, erscheint eine Meldung statt eines Hängers.",
