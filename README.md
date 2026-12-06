@@ -95,3 +95,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 
 - „Wählen …“ → „Ordner wählen“ oder „Über ein Foto wählen“; Häkchen „Unterordner einbeziehen“ listet auch Bilder in Unterordnern.
 - Netzlaufwerke/NAS (Laufwerksbuchstabe oder UNC-Pfad) werden unterstützt: Zeitlimit bei nicht erreichbaren Laufwerken, paralleles Lesen mit Fortschritt, Tagging über lokale Arbeitskopie.
+
+- Doppelklick auf ein Foto oeffnet es gross (90 % des Bildschirms) (v1.8).

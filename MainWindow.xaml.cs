@@ -852,6 +852,28 @@ public partial class MainWindow : Window
     // ---------- Foto auf die Karte ziehen: setzt den Pin ----------
 
     private Point _dragStart;
+    // Doppelklick auf ein Foto: großes Ansichtsfenster (90 % des Bildschirms), Esc schließt.
+    private void PhotoList_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject d || IsInside<System.Windows.Controls.Primitives.ButtonBase>(d)
+            || IsInside<System.Windows.Controls.Primitives.ScrollBar>(d) || !IsInside<ListBoxItem>(d)) return;
+        if (PhotoList.SelectedItem is not PhotoItem photo) return;
+        var img = LoadImage(photo.Path, 3000) ?? photo.Thumb;
+        if (img == null) return;
+        var view = new Window
+        {
+            Owner = this,
+            Title = photo.Name,
+            Width = SystemParameters.WorkArea.Width * 0.9,
+            Height = SystemParameters.WorkArea.Height * 0.9,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            Background = Brushes.Black,
+            Content = new System.Windows.Controls.Image { Source = img, Stretch = Stretch.Uniform, Margin = new Thickness(6) }
+        };
+        view.KeyDown += (_, k) => { if (k.Key == Key.Escape) view.Close(); };
+        view.Show();
+    }
+
     private bool _dragCandidate;
 
     private void PhotoList_MouseDown(object sender, MouseButtonEventArgs e)

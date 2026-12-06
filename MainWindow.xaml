@@ -185,7 +185,7 @@
                 <ListBox Grid.Row="1" x:Name="PhotoList" BorderBrush="{StaticResource Line}"
                          SelectionMode="Extended" KeyDown="PhotoList_KeyDown"
                          SelectionChanged="PhotoList_SelectionChanged"
-                         PreviewMouseLeftButtonDown="PhotoList_MouseDown" PreviewMouseMove="PhotoList_MouseMove" PreviewMouseWheel="PhotoList_MouseWheel"
+                         PreviewMouseLeftButtonDown="PhotoList_MouseDown" PreviewMouseMove="PhotoList_MouseMove" PreviewMouseWheel="PhotoList_MouseWheel" MouseDoubleClick="PhotoList_DoubleClick"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ToolTip="Umschalt/Strg + Klick wählt mehrere Fotos, Leertaste markiert sie, Foto auf die Karte ziehen setzt den Pin, Rechtsklick öffnet weitere Aktionen">
                     <ListBox.ContextMenu>
