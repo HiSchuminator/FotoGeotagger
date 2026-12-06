@@ -12,6 +12,10 @@ public class PhotoItem : INotifyPropertyChanged
 
     public string Path { get; init; } = "";
     public string Name => System.IO.Path.GetFileName(Path);
+    // Unterordner relativ zum Quellordner (leer = direkt im Quellordner)
+    public string RelFolder { get; init; } = "";
+    public string RelPath => RelFolder.Length == 0 ? Name : System.IO.Path.Combine(RelFolder, Name);
+    public bool HasRelFolder => RelFolder.Length > 0;
     private DateTime _dateTaken;
     public DateTime DateTaken
     {

@@ -3,7 +3,7 @@
 ; Installiert pro Benutzer (ohne Administratorrechte) nach %LOCALAPPDATA%\Programs\Foto-Geotagger.
 
 #define AppName "Foto-Geotagger"
-#define AppVersion "1.6"
+#define AppVersion "1.7"
 #define AppExe "FotoGeotagger.exe"
 
 [Setup]

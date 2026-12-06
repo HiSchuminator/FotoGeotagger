@@ -162,7 +162,7 @@ public partial class MainWindow : Window
     private void RestoreLastSource()
     {
         string last = _settings.LastSourceFolder;
-        if (string.IsNullOrWhiteSpace(last) || !Directory.Exists(last)) return;
+        if (string.IsNullOrWhiteSpace(last)) return;
         SourceBox.Text = last;
         _ = TryLoadSourceAsync();
     }
@@ -206,7 +206,9 @@ public partial class MainWindow : Window
             case "pickPhoto":
                 {
                     string nm = root.GetProperty("name").GetString() ?? "";
-                    var ph = _photos.FirstOrDefault(p => p.Name.Equals(nm, StringComparison.OrdinalIgnoreCase));
+                    string pth = root.TryGetProperty("path", out var pe) ? pe.GetString() ?? "" : "";
+                    var ph = (pth.Length > 0 ? _photos.FirstOrDefault(p => p.Path.Equals(pth, StringComparison.OrdinalIgnoreCase)) : null)
+                             ?? _photos.FirstOrDefault(p => p.Name.Equals(nm, StringComparison.OrdinalIgnoreCase));
                     if (ph != null && IsVisible(ph))
                     {
                         PhotoList.SelectedItems.Clear();
@@ -375,6 +377,9 @@ public partial class MainWindow : Window
         if (_settings.Formats != null)
             _enabledFormats = new HashSet<string>(_settings.Formats.Where(f => ImageFormats.Names.Contains(f)));
         SyncFormatBoxes();
+        _subInit = true;
+        SubfolderBox.IsChecked = _settings.IncludeSubfolders;
+        _subInit = false;
         bool wantPlaceText = _settings.WritePlaceText, wantFileDate = _settings.SetFileDate;
         PlaceTextBox.IsChecked = wantPlaceText;
         FileDateBox.IsChecked = wantFileDate;
@@ -444,10 +449,32 @@ public partial class MainWindow : Window
 
     // ---------- Ordner und Fotos ----------
 
-    private async void BrowseSource_Click(object sender, RoutedEventArgs e)
+    private void BrowseSource_Click(object sender, RoutedEventArgs e)
     {
-        // Foto-Dialog statt Ordner-Dialog: Er zeigt die Bilder (Ansicht: Große Symbole = Vorschau),
-        // übernommen wird der Ordner des gewählten Fotos.
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var folder = new MenuItem { Header = "Ordner wählen … (mit allen Unterordnern)" };
+        folder.Click += async (_, _) => await BrowseSourceFolderAsync();
+        var photo = new MenuItem { Header = "Über ein Foto wählen … (mit Vorschau)" };
+        photo.Click += async (_, _) => await BrowseSourcePhotoAsync();
+        menu.Items.Add(folder);
+        menu.Items.Add(photo);
+        menu.IsOpen = true;
+    }
+
+    // Ordner-Dialog: Man navigiert in den gewünschten Ordner; Unterordner werden (falls angehakt) mit eingelesen.
+    private async Task BrowseSourceFolderAsync()
+    {
+        var dlg = new OpenFolderDialog { Title = "Quellordner wählen" };
+        string start = NormalizePath(SourceBox.Text);
+        if (Directory.Exists(start)) dlg.InitialDirectory = start;
+        if (dlg.ShowDialog(this) != true) return;
+        SourceBox.Text = dlg.FolderName;
+        await TryLoadSourceAsync();
+    }
+
+    // Foto-Dialog: Er zeigt die Bilder (Ansicht: Große Symbole = Vorschau), übernommen wird der Ordner des gewählten Fotos.
+    private async Task BrowseSourcePhotoAsync()
+    {
         var dlg = new OpenFileDialog
         {
             Title = "Ein Foto im Quellordner wählen – der Ordner wird übernommen",
@@ -461,6 +488,15 @@ public partial class MainWindow : Window
         await TryLoadSourceAsync();
     }
 
+    private bool _subInit;
+
+    private async void Subfolder_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_subInit) return;
+        _settings.IncludeSubfolders = SubfolderBox.IsChecked == true;
+        _settings.Save();
+        if (!string.IsNullOrEmpty(_loadedSource) && Directory.Exists(_loadedSource)) await LoadPhotosAsync(_loadedSource);
+    }
     // Pfad per Eintippen oder Einfügen (Strg+V, auch aus dem Explorer)
 
     private string _loadedSource = "";
@@ -489,9 +525,10 @@ public partial class MainWindow : Window
     {
         string p = NormalizePath(SourceBox.Text);
         if (p.Length == 0) return;
-        if (!Directory.Exists(p))
+        StatusText.Text = "Ordner wird geprüft …";
+        if (!await DirExistsAsync(p))
         {
-            StatusText.Text = "Ordner nicht gefunden: " + p;
+            StatusText.Text = "Ordner nicht gefunden oder nicht erreichbar (Netzlaufwerk/NAS verbunden?): " + p;
             return;
         }
         SourceBox.Text = p;
@@ -515,7 +552,8 @@ public partial class MainWindow : Window
             Uri.TryCreate(s, UriKind.Absolute, out var uri) && uri.IsFile)
             s = uri.LocalPath;
         s = Environment.ExpandEnvironmentVariables(s);
-        if (File.Exists(s)) s = Path.GetDirectoryName(s) ?? s;
+        // Kein Dateizugriff hier (Netzlaufwerke): ein Pfad mit Bildendung gilt als Datei.
+        if (s.Length > 0 && ImageFormats.IsSupported(s)) s = Path.GetDirectoryName(s) ?? s;
         return s;
     }
 
@@ -530,39 +568,67 @@ public partial class MainWindow : Window
         _photos.Clear();
         StatusText.Text = "Fotos werden gelesen …";
 
-        var files = Directory.EnumerateFiles(folder)
-            .Where(ImageFormats.IsSupported)
-            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        bool subs = SubfolderBox.IsChecked == true;
+        string root = folder.TrimEnd('\\', '/');
+        // Der Zielordner (Standard: Quellordner\Getaggt) gehört nicht zur Quelle, sonst würden fertige Kopien mit aufgelistet.
+        string skip = "";
+        if (OverwriteBox.IsChecked != true)
+        {
+            string t = NormalizePath(TargetBox.Text).TrimEnd('\\', '/');
+            if (t.Length > 0 && t.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) skip = t;
+        }
+        var files = await Task.Run(() =>
+            new DirectoryInfo(folder)
+                .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = subs, IgnoreInaccessible = true })
+                .Select(f => f.FullName)
+                .Where(ImageFormats.IsSupported)
+                .Where(f => skip.Length == 0 || !f.StartsWith(skip + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToList());
 
         Progress.Maximum = Math.Max(1, files.Count);
         Progress.Value = 0;
 
         DateTime? lastDate = _settings.LastDate;
+        int doneCount = 0;
         var loaded = await Task.Run(() =>
         {
-            var list = new List<PhotoItem>();
-            foreach (var f in files)
+            var arr = new PhotoItem?[files.Count];
+            // Wenige parallele Zugriffe: auf einem NAS überlappen sich die Wartezeiten, ohne es zu überlasten.
+            Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
             {
+                var f = files[i];
+                try
+                {
                 var (date, hasGps, hasExifDate) = ExifHelper.Read(f);
                 // Ohne Aufnahmedatum im Foto: zuletzt benutztes Datum, sonst Dateidatum.
                 DateTime taken = hasExifDate ? date : (lastDate ?? date);
                 double? pLat = null, pLon = null;
                 if (hasGps && ExifHelper.TryGetCoords(f, out double la, out double lo)) { pLat = la; pLon = lo; }
-                list.Add(new PhotoItem
+                arr[i] = new PhotoItem
                 {
                     Lat = pLat,
                     Lon = pLon,
                     Path = f,
+                    RelFolder = (Path.GetDirectoryName(f) ?? "").Length > root.Length ? Path.GetDirectoryName(f)![root.Length..].TrimStart('\\', '/') : "",
                     DateTaken = taken,
                     HasExifDate = hasExifDate,
                     HasGps = hasGps,
                     Thumb = LoadThumb(f),
                     Status = hasGps ? "GPS vorhanden" : "kein GPS",
                     StatusBrush = hasGps ? Brushes.SeaGreen : Brushes.Gray
-                });
-            }
-            return list;
+                };
+                }
+                catch { /* nicht lesbares Foto überspringen */ }
+                int n = Interlocked.Increment(ref doneCount);
+                if (n % 5 == 0 || n == files.Count)
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        Progress.Value = n;
+                        StatusText.Text = $"Fotos werden gelesen … {n} / {files.Count}";
+                    });
+            });
+            return arr.Where(x => x != null).Select(x => x!).ToList();
         });
 
         foreach (var p in loaded) _photos.Add(p);
@@ -570,10 +636,35 @@ public partial class MainWindow : Window
         Progress.Value = 0;
         UpdateCount();
         StatusText.Text = _photos.Count == 0
-            ? "Im Ordner wurden keine Fotos (JPG, TIFF, PNG) gefunden."
+            ? (subs ? "Im Ordner und seinen Unterordnern wurden keine Fotos (JPG, TIFF, PNG) gefunden." : "Im Ordner wurden keine Fotos (JPG, TIFF, PNG) gefunden.")
             : "Fotos markieren und einen Punkt auf der Karte setzen.";
         UpdateExample();
         RefreshSourcePins();
+    }
+
+    // Taggt zuerst eine lokale Arbeitskopie (schnell, auch wenn Quelle/Ziel ein NAS ist) und kopiert sie dann ans Ziel.
+    private static void TagViaLocalTemp(string source, string dest, PlanItem item, PlaceText? place, bool overwriteDest)
+    {
+        string local = Path.Combine(Path.GetTempPath(), "~geotag_" + Guid.NewGuid().ToString("N") + Path.GetExtension(dest));
+        try
+        {
+            File.Copy(source, local);
+            ExifHelper.WriteGps(local, item.Lat, item.Lon, item.WritesDate ? item.Date : null, place);
+            File.Copy(local, dest, overwriteDest);
+        }
+        finally
+        {
+            try { if (File.Exists(local)) File.Delete(local); } catch { /* egal */ }
+        }
+    }
+
+    // Existenzprüfung mit Zeitlimit: bei getrennten Netzlaufwerken/NAS blockiert Directory.Exists sonst die Oberfläche.
+    private static async Task<bool> DirExistsAsync(string path, int timeoutMs = 10000)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var check = Task.Run(() => { try { return Directory.Exists(path); } catch { return false; } });
+        var done = await Task.WhenAny(check, Task.Delay(timeoutMs));
+        return done == check && check.Result;
     }
 
     private static BitmapSource? LoadThumb(string path) => LoadImage(path, 224);
@@ -809,12 +900,13 @@ public partial class MainWindow : Window
     {
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0) return;
         string first = paths[0];
-        string folder = Directory.Exists(first) ? first : (Path.GetDirectoryName(first) ?? "");
-        if (folder.Length == 0 || !Directory.Exists(folder)) return;
+        // Endung statt Dateizugriff entscheidet (Netzlaufwerke): Bilddatei → ihr Ordner, sonst der Pfad selbst.
+        string folder = ImageFormats.IsSupported(first) ? (Path.GetDirectoryName(first) ?? "") : first;
+        if (folder.Length == 0) return;
 
-        var droppedNames = paths.Where(File.Exists).Where(ImageFormats.IsSupported)
-            .Where(f => string.Equals(Path.GetDirectoryName(f), folder.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
-            .Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var droppedNames = paths.Where(ImageFormats.IsSupported)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
 
         SourceBox.Text = folder;
         _loadedSource = "";
@@ -822,7 +914,7 @@ public partial class MainWindow : Window
 
         if (droppedNames.Count > 0)
         {
-            foreach (var p in _photos) p.IsChecked = droppedNames.Contains(p.Name);
+            foreach (var p in _photos) p.IsChecked = droppedNames.Contains(p.Path);
             UpdateExample();
             StatusText.Text = $"{droppedNames.Count} {(droppedNames.Count == 1 ? "Foto" : "Fotos")} per Drag & Drop markiert.";
         }
@@ -1271,7 +1363,7 @@ public partial class MainWindow : Window
         var rows = plan.Select(p => new PlanRow
         {
             Thumb = p.Photo.Thumb,
-            Source = p.Photo.Name,
+            Source = p.Photo.RelPath,
             NewName = Path.GetFileName(p.Dest),
             DateText = p.Date.ToString("dd.MM.yyyy HH:mm:ss") + (p.WritesDate ? "  (wird eingetragen)" : ""),
             State = p.State,
@@ -1349,8 +1441,7 @@ public partial class MainWindow : Window
                                 "~geotag_" + Guid.NewGuid().ToString("N") + Path.GetExtension(item.Dest));
                             try
                             {
-                                File.Copy(photo.Path, tmp);
-                                ExifHelper.WriteGps(tmp, item.Lat, item.Lon, item.WritesDate ? item.Date : null, PlaceFor(item));
+                                TagViaLocalTemp(photo.Path, tmp, item, PlaceFor(item), overwriteDest: false);
                                 if (string.Equals(item.Dest, photo.Path, StringComparison.OrdinalIgnoreCase))
                                 {
                                     File.Move(tmp, item.Dest, true);
@@ -1379,10 +1470,10 @@ public partial class MainWindow : Window
                             return;
                         }
 
-                        File.Copy(photo.Path, item.Dest);
+                        if (File.Exists(item.Dest)) throw new IOException("Zieldatei existiert bereits.");
                         try
                         {
-                            ExifHelper.WriteGps(item.Dest, item.Lat, item.Lon, item.WritesDate ? item.Date : null, PlaceFor(item));
+                            TagViaLocalTemp(photo.Path, item.Dest, item, PlaceFor(item), overwriteDest: false);
                         }
                         catch
                         {
@@ -1534,7 +1625,7 @@ public partial class MainWindow : Window
 
         var panel = new FrameworkElementFactory(typeof(StackPanel));
         panel.SetValue(FrameworkElement.WidthProperty, (double)size);
-        panel.SetBinding(FrameworkElement.ToolTipProperty, new Binding("Name"));
+        panel.SetBinding(FrameworkElement.ToolTipProperty, new Binding("RelPath"));
         panel.AppendChild(grid);
 
         if (size >= 80)
@@ -1579,6 +1670,13 @@ public partial class MainWindow : Window
         name.SetBinding(TextBlock.TextProperty, new Binding("Name"));
         name.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
         stack.AppendChild(name);
+        var folderText = new FrameworkElementFactory(typeof(TextBlock));
+        folderText.SetBinding(TextBlock.TextProperty, new Binding("RelFolder"));
+        folderText.SetBinding(UIElement.VisibilityProperty, new Binding("HasRelFolder") { Converter = new BooleanToVisibilityConverter() });
+        folderText.SetValue(TextBlock.FontSizeProperty, 11.0);
+        folderText.SetValue(TextBlock.ForegroundProperty, Brushes.DimGray);
+        folderText.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+        stack.AppendChild(folderText);
         var status = new FrameworkElementFactory(typeof(TextBlock));
         status.SetBinding(TextBlock.TextProperty, new Binding("Status"));
         status.SetBinding(TextBlock.ForegroundProperty, new Binding("StatusBrush"));

@@ -14,6 +14,8 @@ public class AppSettings
 {
     public string LastSourceFolder { get; set; } = "";
     public string ArchiveFolder { get; set; } = "";
+    // Fotos aus Unterordnern des Quellordners mit auflisten
+    public bool IncludeSubfolders { get; set; } = true;
     public DateTime? LastDate { get; set; }
     // Zuletzt benutzte Aufnahmedaten mit Uhrzeit (neueste zuerst, höchstens 10)
     public List<DateTime> DateHistory { get; set; } = new();

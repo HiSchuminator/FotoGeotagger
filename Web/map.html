@@ -111,7 +111,7 @@
       var m = L.marker([p[0], p[1]], { icon: sourceIcon, bubblingMouseEvents: false, title: names.join(', ') });
       m.bindPopup(sourceHtml(names, path));
       m.on('click', function () {
-        post({ type: 'pickPhoto', name: names[0] });
+        post({ type: 'pickPhoto', name: names[0], path: path });
         currentSrc = { m: m, names: names, path: path };
         m.setPopupContent(sourceHtml(names, path));
         if (path && !thumbCache[path]) post({ type: 'thumb', path: path });

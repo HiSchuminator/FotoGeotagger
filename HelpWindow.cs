@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -23,6 +23,9 @@ public class HelpWindow : Window
         {
             "• Quell-, Ziel- und Archivordner lassen sich per Button wählen oder als Pfad einfügen (Strg+V).",
             "• Der letzte Quellordner wird beim nächsten Start wieder geladen.",
+            "• „Wählen …“ bietet zwei Wege: „Ordner wählen“ (zeigt alle Bilder des Ordners) oder „Über ein Foto wählen“ (du wählst eine Bilddatei, es wird ihr Ordner geladen).",
+            "• Das Häkchen „Unterordner einbeziehen“ listet auch alle Bilder in Unterordnern auf; der Unterordner steht dann in der Liste beim Foto. Der Zielordner „Getaggt“ wird dabei übersprungen.",
+            "• Netzlaufwerke und NAS (Laufwerksbuchstabe oder UNC-Pfad) funktionieren. Große Ordner werden mit Fortschrittsanzeige gelesen. Getaggt wird erst auf dem lokalen Rechner, dann ans Ziel kopiert. Ist das Laufwerk nicht erreichbar, erscheint eine Meldung statt eines Hängers.",
             "• Alle Eingabefelder merken sich die zuletzt eingegebenen Werte. Über den Pfeil rechts im Feld wählst du sie wieder aus.",
             "• Drag & Drop: Einen Ordner aufs Fenster ziehen lädt ihn. Zieht man einzelne Fotos, wird deren Ordner geladen und die Fotos werden angehakt."
         }),

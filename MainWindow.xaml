@@ -42,11 +42,16 @@
                 <StackPanel Grid.Row="0" Margin="0,0,0,10">
                     <TextBlock Text="Quellordner" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Wählen …" Margin="6,0,0,0" Click="BrowseSource_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Wählen …" Margin="6,0,0,0" Click="BrowseSource_Click"
+                                ToolTip="Quellordner wählen: direkt als Ordner oder über ein Foto mit Vorschau"/>
                         <ComboBox x:Name="SourceBox" KeyDown="Source_KeyDown" LostFocus="Source_LostFocus"
                                   DataObject.Pasting="Source_Pasting" SelectionChanged="Source_SelectionChanged"
                                   ToolTip="Pfad eintippen oder einfügen (Strg+V), Enter übernimmt. Pfeil: zuletzt benutzte Ordner"/>
                     </DockPanel>
+                    <CheckBox x:Name="SubfolderBox" Margin="0,6,0,0" Checked="Subfolder_Changed" Unchecked="Subfolder_Changed"
+                              ToolTip="Fotos aus allen Unterordnern des Quellordners mit auflisten. In der Fotoliste steht dann der Unterordner dabei.">
+                        <TextBlock Text="Unterordner einbeziehen" TextWrapping="Wrap"/>
+                    </CheckBox>
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Margin="0,0,0,10">

@@ -90,3 +90,8 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Fehler werden in `%LOCALAPPDATA%\FotoGeotagger\crash.log` protokolliert.
 - Kartenkacheln und Ortsnamen benötigen eine Internetverbindung.
 
+
+## Unterordner und Netzlaufwerke (v1.7)
+
+- „Wählen …“ → „Ordner wählen“ oder „Über ein Foto wählen“; Häkchen „Unterordner einbeziehen“ listet auch Bilder in Unterordnern.
+- Netzlaufwerke/NAS (Laufwerksbuchstabe oder UNC-Pfad) werden unterstützt: Zeitlimit bei nicht erreichbaren Laufwerken, paralleles Lesen mit Fortschritt, Tagging über lokale Arbeitskopie.
