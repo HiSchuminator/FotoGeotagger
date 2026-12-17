@@ -64,6 +64,21 @@ public static class ExifHelper
         }
     }
 
+    // Entfernt den Standort (GPS) aus dem Foto; Datum und übrige Daten bleiben.
+    public static void RemoveGps(string path)
+    {
+        if (ImageFormats.IsNative(path))
+        {
+            ImageFormats.WriteNative(path, double.NaN, double.NaN, null);
+            return;
+        }
+        var file = ImageFile.FromFile(path);
+        foreach (var tag in new[] { ExifTag.GPSLatitudeRef, ExifTag.GPSLatitude, ExifTag.GPSLongitudeRef, ExifTag.GPSLongitude,
+                                    ExifTag.GPSAltitudeRef, ExifTag.GPSAltitude, ExifTag.GPSVersionID })
+            file.Properties.Remove(tag);
+        file.Save(path);
+    }
+
     private static void WriteGpsExif(string path, double lat, double lon, DateTime? date)
     {
         var file = ImageFile.FromFile(path);

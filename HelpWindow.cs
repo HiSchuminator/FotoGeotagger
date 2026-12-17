@@ -22,13 +22,19 @@ public class HelpWindow : Window
         ("Ordner und Eingabefelder", new[]
         {
             "• Quell-, Ziel- und Archivordner lassen sich per Button wählen oder als Pfad einfügen (Strg+V).",
-            "• Die Optionen links sind in Gruppen sortiert: Quelle, Ziel, Beim Schreiben, Dateiname, Ort und Aufnahmedatum.",
+            "• Neues Layout (v1.14): Oben stehen die Schrittleiste (Quelle, Fotos wählen, Ort setzen, Schreiben – erledigte Schritte sind grün) sowie Quell- und Zielordner. Selten gebrauchte Einstellungen (Ortsstichwörter, Dateidatum, Originale überschreiben, Namensformat) stecken im Menü „Optionen“. Links liegt die Fotoliste, rechts die Karte; Bundesland, Ort und gewählter Punkt stehen direkt unter der Karte. Unten zeigt die Aktionsleiste eine Zusammenfassung, z. B. „6 Fotos → Florenz, Toskana · nur GPS, Datum bleibt · Kopie nach Getaggt“.",
             "• Beim Beenden wird der letzte Stand gespeichert und beim nächsten Start wiederhergestellt: Ordner, alle Haken, Namensformat, Bundesland/Ort, Fotofilter, Ansicht sowie Fenstergröße und Spaltenbreiten.",
             "• Der letzte Quellordner wird beim nächsten Start wieder geladen.",
-            "• „Alle anwählen“ / „Alle abwählen“ über der Fotoliste setzen oder entfernen den Haken bei allen angezeigten Fotos.",
+            "• Menü „Auswahl“ über der Fotoliste: Alle anwählen, Alle abwählen, Alle ohne/mit GPS markieren, Ausgewählte markieren.",
+            "• Menü „Zuordnen“: Pin den markierten Fotos zuweisen (so lassen sich mehrere Orte nacheinander vorbereiten und in einem Lauf schreiben), Ort eines Fotos übertragen, Nach Zeit zuordnen, GPX-Track.",
+            "• Menü „Datum“: Datum der markierten Fotos um Tage/Stunden/Minuten verschieben (z. B. bei falsch eingestellter Kamerauhr) oder das eingestellte Datum auf die markierten Fotos übertragen.",
+            "• Menü „⋯“: GPS bei den markierten Fotos entfernen (mit Rückfrage; Aufnahmedatum bleibt erhalten).",
+            "• „nach Tag gruppieren“ ordnet die Fotos nach Aufnahmetag; „Tag anwählen“ in der Gruppenzeile hakt alle Fotos dieses Tages an.",
+            "• Filter-Chips: JPG/TIFF/PNG, „nur ohne GPS“ und „Datum unbekannt“ (Fotos ohne Aufnahmedatum oder mit 01.01.1900/2000 oder älter) – so findest du schnell Fotos, die noch Pflege brauchen.",
             "• Neben „Standort auf Fotos anwenden“ steht „Datum nicht übernehmen (nur GPS)“: Es werden nur die GPS-Daten geschrieben, das Aufnahmedatum im Foto bleibt wie es ist.",
             "• Der Pfeil ▾ neben dem Aufnahmedatum bietet „Unbekanntes Datum 01.01.1900“ (für Fotos, deren Aufnahmedatum du nicht kennst) und das Standarddatum 01.01.2000 zur Auswahl (gilt für die gewählten Fotos), darunter die zuletzt benutzten Daten.",
-            "• Doppelklick auf ein Foto in der Liste öffnet es groß in einem eigenen Fenster (90 % des Bildschirms). Zoom per Mausrad oder +/−, Verschieben per Ziehen oder Pfeiltasten, Doppelklick oder 0 = einpassen, 1 = 100 %, Esc schließt es.",
+            "• Doppelklick auf ein Foto in der Liste öffnet es groß in einem eigenen Fenster (90 % des Bildschirms). Zoom per Mausrad oder +/−, Verschieben per Ziehen, 0 = einpassen, 1 = 100 %, Esc schließt es. Mit Bild auf/Bild ab (und ←/→ bei eingepasstem Bild) blätterst du zum vorigen/nächsten Foto.",
+            "• In der Vorschau (Schritt 5) zeigt eine Karte, wohin die Fotos kommen (blaue Punkte); bei Fotos mit altem Standort ist dieser grau mit gestrichelter Linie markiert. „Exportieren …“ speichert die Zuordnung als CSV oder GPX.",
             "• „Wählen …“ bietet zwei Wege: „Ordner wählen“ (zeigt alle Bilder des Ordners) oder „Über ein Foto wählen“ (du wählst eine Bilddatei, es wird ihr Ordner geladen).",
             "• Das Häkchen „Unterordner einbeziehen“ listet auch alle Bilder in Unterordnern auf; der Unterordner steht dann in der Liste beim Foto. Der Zielordner „Getaggt“ wird dabei übersprungen.",
             "• Netzlaufwerke und NAS (Laufwerksbuchstabe oder UNC-Pfad) funktionieren. Große Ordner werden mit Fortschrittsanzeige gelesen. Getaggt wird erst auf dem lokalen Rechner, dann ans Ziel kopiert. Ist das Laufwerk nicht erreichbar, erscheint eine Meldung statt eines Hängers.",
@@ -46,7 +52,7 @@ public class HelpWindow : Window
         }),
         ("Fotoliste und Formate", new[]
         {
-            "• Die Fotoliste hat eine eigene Spalte zwischen Funktionen und Karte. Die Trennlinien links und rechts davon lassen sich mit der Maus verschieben.",
+            "• Die Fotoliste steht links neben der Karte. Die Trennlinie dazwischen lässt sich mit der Maus verschieben. Unter der Liste zeigt ein Detailbereich die Vorschau und das Aufnahmedatum des gewählten Fotos.",
             "• „Ansicht“: Der Schieberegler stellt die Größe der Vorschaubilder stufenlos ein, von kleinen bis zu sehr großen Symbolen (32 bis 256 Pixel, die Bezeichnungen entsprechen dem Windows-Explorer). So passen viele Fotos auf einmal in die Liste.",
             "• Schneller geht es mit Strg + Mausrad über der Fotoliste: Rad nach oben macht die Vorschaubilder größer, Rad nach unten kleiner.",
             "• Der Button „Liste“ schaltet zwischen Kacheln (nur Vorschaubilder, ab mittlerer Größe mit Dateiname) und Liste (mit Dateiname und Status) um. Größe und Ansicht werden gemerkt.",

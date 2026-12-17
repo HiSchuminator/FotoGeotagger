@@ -30,6 +30,8 @@ public class AppSettings
     public bool Overwrite { get; set; }
     public bool RenameOnOverwrite { get; set; } = true;
     public bool NoGpsOnly { get; set; }
+    public bool UnknownDateOnly { get; set; }
+    public bool GroupByDay { get; set; }
     public string TargetFolder { get; set; } = "";
     public string NamePattern { get; set; } = "";
     public string StateText { get; set; } = "";

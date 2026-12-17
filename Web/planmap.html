@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  .legend { position: absolute; left: 8px; bottom: 22px; z-index: 1000; background: #fff; padding: 4px 8px; border: 1px solid #ccc;
+            border-radius: 4px; font: 12px 'Segoe UI', sans-serif; color: #444; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="legend"><span class="dot" style="background:#2a6fdb"></span>neuer Ort &nbsp; <span class="dot" style="background:#999"></span>bisheriger Ort (Linie = wird verschoben)</div>
+<script>
+  var map = L.map('map').setView([51.1, 10.4], 5);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap-Mitwirkende' }).addTo(map);
+  var layer = L.featureGroup().addTo(map);
+  window.chrome.webview.addEventListener('message', function (e) {
+    var d = e.data; layer.clearLayers();
+    (d.moves || []).forEach(function (m) {
+      L.polyline([[m.fromLat, m.fromLon], [m.lat, m.lon]], { color: '#999', weight: 1.5, dashArray: '4 4' }).addTo(layer);
+      L.circleMarker([m.fromLat, m.fromLon], { radius: 5, color: '#777', fillColor: '#bbb', fillOpacity: 0.9, weight: 1 })
+        .bindTooltip('vorher: ' + m.name).addTo(layer);
+    });
+    (d.points || []).forEach(function (p) {
+      L.circleMarker([p.lat, p.lon], { radius: 7 + Math.min(10, p.n), color: '#164a9e', fillColor: '#2a6fdb', fillOpacity: 0.85, weight: 2 })
+        .bindTooltip(p.label + ' – ' + p.n + (p.n === 1 ? ' Foto' : ' Fotos')).addTo(layer);
+    });
+    if (layer.getLayers().length) map.fitBounds(layer.getBounds().pad(0.2), { maxZoom: 15 });
+  });
+  window.chrome.webview.postMessage('ready');
+</script>
+</body>
+</html>

@@ -47,6 +47,12 @@ public class PlanRow
     public string Coords { get; set; } = "";
     public string Hint { get; set; } = "";
     public ImageSource? Thumb { get; set; }
+    // für Karte und Export
+    public double Lat { get; set; }
+    public double Lon { get; set; }
+    public double? FromLat { get; set; }
+    public double? FromLon { get; set; }
+    public DateTime Date { get; set; }
 }
 
 // Vorschau vor dem Schreiben: zeigt alte und neue Namen, Datum und Ort. Erst "Schreiben" ändert etwas.
@@ -55,11 +61,12 @@ public class PlanWindow : Window
     // true: Fotos mit Hinweis "mögliches Duplikat" werden nicht geschrieben
     public bool SkipDuplicates { get; private set; }
 
-    public PlanWindow(Window owner, IReadOnlyList<PlanRow> rows, string target, bool overwrite = false, int duplicates = 0)
+    public PlanWindow(Window owner, IReadOnlyList<PlanRow> rows, string target, bool overwrite = false, int duplicates = 0,
+                      Microsoft.Web.WebView2.Core.CoreWebView2Environment? mapEnv = null)
     {
         Owner = owner;
         Title = overwrite ? "Vorschau – Originale werden umbenannt und überschrieben" : "Vorschau – das wird geschrieben";
-        Width = duplicates > 0 ? 1340 : 1100; Height = 580; MinWidth = 800; MinHeight = 380;
+        Width = (duplicates > 0 ? 1340 : 1100) + (mapEnv != null ? 380 : 0); Height = 580; MinWidth = 800; MinHeight = 380;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF7));
 
@@ -116,8 +123,12 @@ public class PlanWindow : Window
         Col("Ort", nameof(PlanRow.Place), 130);
         Col("Koordinaten", nameof(PlanRow.Coords), 150);
         if (duplicates > 0) Col("Hinweis", nameof(PlanRow.Hint), 230);
-        Grid.SetRow(grid, 1);
-        root.Children.Add(grid);
+        var body = new Grid();
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        body.Children.Add(grid);
+        if (mapEnv != null) AddMap(body, rows, mapEnv);
+        Grid.SetRow(body, 1);
+        root.Children.Add(body);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         var ok = new Button { Content = overwrite ? "Originale überschreiben" : "Jetzt schreiben", Padding = new Thickness(18, 7, 18, 7), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
@@ -134,12 +145,89 @@ public class PlanWindow : Window
         }
         ok.Click += (_, _) => { SkipDuplicates = skip?.IsChecked == true; DialogResult = true; };
         var cancel = new Button { Content = "Abbrechen", Padding = new Thickness(18, 7, 18, 7), IsCancel = true };
+        var export = new Button { Content = "Exportieren …", Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 18, 0),
+                                  ToolTip = "Die Zuordnungen (Foto, Datum, Ort, Koordinaten) als CSV- oder GPX-Datei speichern" };
+        export.Click += (_, _) => ExportRows(rows);
+        buttons.Children.Insert(0, export);
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
         Grid.SetRow(buttons, 2);
         root.Children.Add(buttons);
 
         Content = root;
+    }
+
+    // Karte rechts: neue Orte (blau) und, bei Fotos die schon GPS haben, der bisherige Ort (grau, mit Linie).
+    private static void AddMap(Grid body, IReadOnlyList<PlanRow> rows, Microsoft.Web.WebView2.Core.CoreWebView2Environment env)
+    {
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(380) });
+        var web = new Microsoft.Web.WebView2.Wpf.WebView2 { Margin = new Thickness(10, 0, 0, 0) };
+        Grid.SetColumn(web, 1);
+        body.Children.Add(web);
+        web.Loaded += async (_, _) =>
+        {
+            try
+            {
+                await web.EnsureCoreWebView2Async(env);
+                string webDir = System.IO.Path.Combine(AppContext.BaseDirectory, "Web");
+                web.CoreWebView2.SetVirtualHostNameToFolderMapping("app.local", webDir, Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+                web.CoreWebView2.WebMessageReceived += (_, e) =>
+                {
+                    if (e.TryGetWebMessageAsString() != "ready") return;
+                    var points = rows.GroupBy(r => (Math.Round(r.Lat, 4), Math.Round(r.Lon, 4)))
+                        .Select(g => new { lat = g.First().Lat, lon = g.First().Lon, n = g.Count(),
+                                           label = g.Select(r => r.Place).FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)) ?? "Pin" });
+                    var moves = rows.Where(r => r.FromLat.HasValue && r.FromLon.HasValue
+                                                && (Math.Abs(r.FromLat.Value - r.Lat) > 0.0001 || Math.Abs(r.FromLon.Value - r.Lon) > 0.0001))
+                        .Select(r => new { fromLat = r.FromLat, fromLon = r.FromLon, lat = r.Lat, lon = r.Lon, name = r.Source });
+                    web.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new { points, moves }));
+                };
+                web.Source = new Uri("https://app.local/planmap.html");
+            }
+            catch { /* Karte ist Zugabe */ }
+        };
+    }
+
+    private void ExportRows(IReadOnlyList<PlanRow> rows)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Zuordnungen exportieren", FileName = "Zuordnungen",
+            Filter = "CSV-Datei (*.csv)|*.csv|GPX-Datei (*.gpx)|*.gpx", DefaultExt = ".csv"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        try
+        {
+            if (dlg.FileName.EndsWith(".gpx", StringComparison.OrdinalIgnoreCase))
+            {
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+                sb.AppendLine("<gpx version=\"1.1\" creator=\"Foto-Geotagger\" xmlns=\"http://www.topografix.com/GPX/1/1\">");
+                foreach (var r in rows)
+                {
+                    string name = System.Security.SecurityElement.Escape(r.Source) ?? "";
+                    string desc = System.Security.SecurityElement.Escape((r.Place + " " + r.State).Trim()) ?? "";
+                    sb.AppendLine($"  <wpt lat=\"{r.Lat.ToString("0.000000", inv)}\" lon=\"{r.Lon.ToString("0.000000", inv)}\"><time>{r.Date.ToUniversalTime():yyyy-MM-ddTHH:mm:ssZ}</time><name>{name}</name><desc>{desc}</desc></wpt>");
+                }
+                sb.AppendLine("</gpx>");
+                System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(false));
+            }
+            else
+            {
+                static string Q(string v) => "\"" + (v ?? "").Replace("\"", "\"\"") + "\"";
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine("Foto;Neuer Name;Aufnahmedatum;Bundesland;Ort;Breitengrad;Laengengrad");
+                foreach (var r in rows)
+                    sb.AppendLine(string.Join(";", Q(r.Source), Q(r.NewName), r.Date.ToString("yyyy-MM-dd HH:mm:ss"), Q(r.State), Q(r.Place),
+                                              r.Lat.ToString("0.000000", inv), r.Lon.ToString("0.000000", inv)));
+                System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(true));
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Speichern nicht möglich: " + ex.Message, "Exportieren", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 }
 
@@ -269,4 +357,66 @@ public class TimeMatchWindow : Window
         d.TotalMinutes < 1 ? $"{d.Seconds} Sek." :
         d.TotalHours < 1 ? $"{(int)d.TotalMinutes} Min." :
         d.TotalDays < 1 ? $"{(int)d.TotalHours} Std. {d.Minutes} Min." : $"{(int)d.TotalDays} Tage";
+}
+
+// Datum um Tage/Stunden/Minuten verschieben.
+public class ShiftDateWindow : Window
+{
+    public TimeSpan Delta { get; private set; }
+    private readonly ComboBox _dir = new();
+    private readonly TextBox _days = new() { Text = "0", Width = 50, TextAlignment = TextAlignment.Center };
+    private readonly TextBox _hours = new() { Text = "1", Width = 50, TextAlignment = TextAlignment.Center };
+    private readonly TextBox _mins = new() { Text = "0", Width = 50, TextAlignment = TextAlignment.Center };
+
+    public ShiftDateWindow(Window owner, int count)
+    {
+        Owner = owner;
+        Title = "Datum verschieben";
+        Width = 430; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF7));
+
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"Aufnahmedatum von {count} markierten {(count == 1 ? "Foto" : "Fotos")} verschieben:",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
+        });
+        _dir.Items.Add("später (+)");
+        _dir.Items.Add("früher (−)");
+        _dir.SelectedIndex = 0;
+        _dir.Width = 100;
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(_dir);
+        void Add(string label, TextBox box)
+        {
+            row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(12, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(box);
+        }
+        Add("Tage", _days); Add("Std.", _hours); Add("Min.", _mins);
+        panel.Children.Add(row);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Beispiele: Sommerzeit/Zeitzone = 1 Std. · Kamera-Uhr ging 3 Min. nach = 3 Min. später",
+            Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0)
+        });
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        var ok = new Button { Content = "Verschieben", Padding = new Thickness(18, 7, 18, 7), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        ok.Click += (_, _) =>
+        {
+            if (!int.TryParse(_days.Text, out int d) || !int.TryParse(_hours.Text, out int h) || !int.TryParse(_mins.Text, out int m)
+                || d < 0 || h < 0 || m < 0)
+            {
+                MessageBox.Show(this, "Bitte ganze Zahlen (0 oder größer) eingeben.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            Delta = new TimeSpan(d, h, m, 0) * (_dir.SelectedIndex == 1 ? -1 : 1);
+            DialogResult = true;
+        };
+        var cancel = new Button { Content = "Abbrechen", Padding = new Thickness(18, 7, 18, 7), IsCancel = true };
+        buttons.Children.Add(ok); buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        Content = panel;
+    }
 }

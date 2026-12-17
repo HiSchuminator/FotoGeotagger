@@ -23,6 +23,9 @@ public class PhotoItem : INotifyPropertyChanged
         set { _dateTaken = value; OnChanged(nameof(DateTaken)); }
     }
 
+    // Gruppenname für die Ansicht "nach Tag gruppieren"
+    public string DayKey => DateTaken.Year <= 2000 ? "Datum unbekannt" : DateTaken.ToString("dddd, dd.MM.yyyy");
+
     // true, wenn das Foto schon ein Aufnahmedatum in den EXIF-Daten hatte
     public bool HasExifDate { get; init; }
     // true, wenn das Datum in der App geändert wurde (wird beim Anwenden in die EXIF-Daten geschrieben)

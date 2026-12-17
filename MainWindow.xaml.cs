@@ -59,11 +59,7 @@ public partial class MainWindow : Window
         }
         WindowState = s.WinMaximized ? WindowState.Maximized : WindowState.Normal;
 
-        if (Content is Grid root && root.ColumnDefinitions.Count >= 3)
-        {
-            if (s.ColLeft is double c0 && c0 >= 280 && c0 <= 700) root.ColumnDefinitions[0].Width = new GridLength(c0);
-            if (s.ColList is double c2 && c2 >= 220 && c2 <= 1200) root.ColumnDefinitions[2].Width = new GridLength(c2);
-        }
+        if (s.ColList is double c0 && c0 >= 460 && c0 <= 1300) BodyGrid.ColumnDefinitions[0].Width = new GridLength(c0);
 
         if (!string.IsNullOrWhiteSpace(s.NamePattern)) PatternBox.Text = s.NamePattern;
         TargetBox.Text = s.TargetFolder;
@@ -73,6 +69,9 @@ public partial class MainWindow : Window
         OverwriteBox.IsChecked = s.Overwrite;
         NoGpsOnlyBox.IsChecked = s.NoGpsOnly;
         _noGpsOnly = s.NoGpsOnly;
+        UnknownDateBox.IsChecked = s.UnknownDateOnly;
+        GroupDayButton.IsChecked = s.GroupByDay;
+        _unknownDateOnly = s.UnknownDateOnly;
     }
 
     private void SaveUiState()
@@ -81,6 +80,7 @@ public partial class MainWindow : Window
         s.Overwrite = OverwriteBox.IsChecked == true;
         s.RenameOnOverwrite = RenameBox.IsChecked == true;
         s.NoGpsOnly = NoGpsOnlyBox.IsChecked == true;
+        s.UnknownDateOnly = UnknownDateBox.IsChecked == true;
         s.TargetFolder = TargetBox.Text;
         s.NamePattern = PatternBox.Text;
         s.StateText = StateBox.Text;
@@ -88,11 +88,7 @@ public partial class MainWindow : Window
         s.WinMaximized = WindowState == WindowState.Maximized;
         var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (b.Width > 0 && b.Height > 0) { s.WinLeft = b.Left; s.WinTop = b.Top; s.WinWidth = b.Width; s.WinHeight = b.Height; }
-        if (Content is Grid root && root.ColumnDefinitions.Count >= 3)
-        {
-            s.ColLeft = root.ColumnDefinitions[0].ActualWidth;
-            s.ColList = root.ColumnDefinitions[2].ActualWidth;
-        }
+        s.ColList = BodyGrid.ColumnDefinitions[0].ActualWidth;
         s.Save();
     }
     private readonly TaskCompletionSource _mapReadyTcs = new();
@@ -255,6 +251,7 @@ public partial class MainWindow : Window
                 _lat = root.GetProperty("lat").GetDouble();
                 _lon = root.GetProperty("lon").GetDouble();
                 CoordText.Text = $"{_lat:0.00000}, {_lon:0.00000}";
+                UpdateExample();
                 break;
             case "pickPhoto":
                 {
@@ -276,7 +273,8 @@ public partial class MainWindow : Window
             case "cleared":
                 _lat = _lon = null;
                 _country = "";
-                CoordText.Text = "";
+                CoordText.Text = "noch keiner gesetzt";
+                UpdateExample();
                 StateBox.Text = "";
                 PlaceBox.Text = "";
                 break;
@@ -452,8 +450,199 @@ public partial class MainWindow : Window
 
     private bool _noGpsOnly;
 
+    private bool _unknownDateOnly;
+
+    // Unbekanntes Datum: im Foto keines (und nicht in der App gesetzt) oder 1900 / 2000 (Platzhalter, Kamera-Werkseinstellung).
+    private static bool IsUnknownDate(PhotoItem p) =>
+        p.DateTaken.Year <= 2000 || (!p.HasExifDate && !p.DateEdited);
+
     private bool IsVisible(PhotoItem p) =>
-        ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g) && (!_noGpsOnly || (!p.HasGps && !p.Done));
+        ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g) && (!_noGpsOnly || (!p.HasGps && !p.Done))
+        && (!_unknownDateOnly || IsUnknownDate(p));
+
+    private void UnknownDate_Click(object sender, RoutedEventArgs e)
+    {
+        _unknownDateOnly = UnknownDateBox.IsChecked == true;
+        CollectionViewSource.GetDefaultView(_photos).Refresh();
+        UpdateCount();
+        UpdateExample();
+    }
+
+    // Entfernt den Standort aus den markierten Originalfotos (z. B. falsch getaggte Fotos).
+    private async void RemoveGps_Click(object sender, RoutedEventArgs e)
+    {
+        var targets = Visible.Where(p => p.IsChecked && p.HasGps).ToList();
+        if (targets.Count == 0) { StatusText.Text = "Markieren Sie Fotos mit GPS-Daten, bei denen der Standort entfernt werden soll."; return; }
+        var answer = MessageBox.Show(this,
+            $"Bei {targets.Count} {(targets.Count == 1 ? "Foto" : "Fotos")} den Standort (GPS) entfernen?\n\n" +
+            "Das ändert die Originaldateien direkt im Ordner und lässt sich nicht rückgängig machen. Aufnahmedatum und Bildinhalt bleiben unverändert.",
+            "GPS entfernen", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        int ok = 0, failed = 0;
+        Progress.Maximum = targets.Count; Progress.Value = 0;
+        foreach (var p in targets)
+        {
+            StatusText.Text = $"Entferne GPS: {p.Name} …";
+            try
+            {
+                await Task.Run(() =>
+                {
+                    string tmp = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(p.Path)!, "~geotag_" + Guid.NewGuid().ToString("N") + System.IO.Path.GetExtension(p.Path));
+                    try
+                    {
+                        File.Copy(p.Path, tmp);
+                        ExifHelper.RemoveGps(tmp);
+                        File.Move(tmp, p.Path, true);
+                    }
+                    catch { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } throw; }
+                });
+                ok++;
+            }
+            catch (Exception ex) { p.Status = "Fehler: " + ex.Message; p.StatusBrush = Brushes.Firebrick; failed++; }
+            Progress.Value++;
+        }
+        if (!string.IsNullOrEmpty(_loadedSource)) { string src = _loadedSource; await LoadPhotosAsync(src); }
+        StatusText.Text = failed == 0 ? $"Bei {ok} Fotos wurde der Standort entfernt." : $"Bei {ok} Fotos wurde der Standort entfernt, {failed} mit Fehler.";
+    }
+
+    // ---------- Optionen-Fenster und Menüs ----------
+
+    private DateTime _optionsClosedAt = DateTime.MinValue;
+
+    private void Options_Click(object sender, RoutedEventArgs e)
+    {
+        // Klick auf den Button, während das Fenster offen war, schließt es nur (StaysOpen=False schließt es schon beim Mausdruck).
+        if ((DateTime.Now - _optionsClosedAt).TotalMilliseconds < 250) return;
+        OptionsPopup.IsOpen = true;
+    }
+
+    private void OptionsPopup_Closed(object? sender, EventArgs e) => _optionsClosedAt = DateTime.Now;
+
+    private void OpenMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button b && b.ContextMenu != null)
+        {
+            b.ContextMenu.PlacementTarget = b;
+            b.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            b.ContextMenu.IsOpen = true;
+        }
+    }
+
+    private void MenuSelectAll_Click(object sender, RoutedEventArgs e) => SelectAll_Click(sender, null!);
+    private void MenuSelectNone_Click(object sender, RoutedEventArgs e) => SelectNone_Click(sender, null!);
+
+    // Schrittleiste oben und Zusammenfassung unten.
+    private void UpdateSummaryAndSteps()
+    {
+        if (SummaryText == null || Step1 == null) return;
+        var vis = Visible.ToList();
+        int n = vis.Count(p => p.IsChecked);
+        bool hasPlace = _lat.HasValue || vis.Any(p => p.IsChecked && p.HasAssigned);
+        bool overwrite = OverwriteBox.IsChecked == true;
+
+        void Step(TextBlock tb, string label, int no, bool done, bool current)
+        {
+            tb.Text = done ? "✓  " + label : no + "  " + label;
+            tb.FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal;
+            tb.Foreground = done ? Brushes.SeaGreen : current ? (Brush)FindResource("Accent") : (Brush)FindResource("Muted");
+        }
+        bool d1 = _photos.Count > 0, d2 = n > 0, d3 = hasPlace;
+        Step(Step1, "Quelle", 1, d1, !d1);
+        Step(Step2, "Fotos wählen", 2, d2, d1 && !d2);
+        Step(Step3, "Ort setzen", 3, d3, d1 && d2 && !d3);
+        Step(Step4, "Schreiben", 4, false, d1 && d2 && d3);
+
+        if (n == 0) { SummaryText.Text = "Noch keine Fotos markiert."; SummaryText.Foreground = (Brush)FindResource("Muted"); return; }
+        string place = !string.IsNullOrWhiteSpace(PlaceBox.Text) ? PlaceBox.Text + (string.IsNullOrWhiteSpace(StateBox.Text) ? "" : ", " + StateBox.Text)
+                     : hasPlace ? "gesetzter Pin" : "kein Ort gesetzt";
+        string date = KeepDateBox.IsChecked == true ? "nur GPS, Datum bleibt" : "Datum wie eingestellt";
+        string mode;
+        if (overwrite) mode = "ORIGINALE werden überschrieben";
+        else
+        {
+            string t = (TargetBox.Text ?? "").TrimEnd('\\', '/');
+            string folder = t.Length > 0 ? System.IO.Path.GetFileName(t) : "";
+            mode = "Kopie nach " + (folder.Length > 0 ? folder : "Zielordner");
+        }
+        SummaryText.Text = $"{n} {(n == 1 ? "Foto" : "Fotos")} → {place} · {date} · {mode}";
+        SummaryText.Foreground = overwrite ? Brushes.Firebrick : Brushes.Black;
+    }
+
+    private void AssignPin_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lat is not double lat || _lon is not double lon)
+        {
+            StatusText.Text = "Setzen Sie zuerst einen Pin auf der Karte.";
+            return;
+        }
+        var targets = Visible.Where(p => p.IsChecked).ToList();
+        if (targets.Count == 0) { StatusText.Text = "Markieren Sie zuerst die Fotos, die diesen Pin bekommen sollen."; return; }
+        string state = StateBox.Text, place = PlaceBox.Text;
+        foreach (var p in targets)
+        {
+            p.AssignedLat = lat; p.AssignedLon = lon;
+            p.AssignedState = state; p.AssignedPlace = place; p.AssignedCountry = _country;
+            p.Status = $"Ort: {(place.Length > 0 ? place : "Pin")}{(state.Length > 0 ? ", " + state : "")} (Pin zugewiesen)";
+            p.StatusBrush = Brushes.SteelBlue;
+            p.IsChecked = false;
+        }
+        UpdateExample();
+        RefreshSourcePins();
+        StatusText.Text = $"Pin {(place.Length > 0 ? "„" + place + "“ " : "")}{targets.Count} Fotos zugewiesen. Neue Fotos markieren, anderen Pin setzen, erneut zuweisen. Zum Schreiben alle Fotos markieren und „anwenden“.";
+    }
+
+    private void GroupDay_Changed(object sender, RoutedEventArgs e)
+    {
+        _settings.GroupByDay = GroupDayButton.IsChecked == true;
+        _settings.Save();
+        ApplyGrouping();
+    }
+
+    private void ApplyGrouping()
+    {
+        bool on = GroupDayButton.IsChecked == true;
+        var view = CollectionViewSource.GetDefaultView(_photos);
+        PhotoList.GroupStyle.Clear();
+        if (on) PhotoList.GroupStyle.Add((GroupStyle)FindResource("DayGroupStyle"));
+        view.GroupDescriptions.Clear();
+        view.SortDescriptions.Clear();
+        if (on)
+        {
+            view.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameof(PhotoItem.DateTaken), System.ComponentModel.ListSortDirection.Ascending));
+            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(PhotoItem.DayKey)));
+        }
+    }
+
+    // Nach Datumsänderungen: Gruppen neu bilden.
+    private void RefreshGrouping()
+    {
+        if (GroupDayButton.IsChecked == true) CollectionViewSource.GetDefaultView(_photos).Refresh();
+    }
+
+    private void GroupSelect_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is CollectionViewGroup g)
+        {
+            var items = g.Items.OfType<PhotoItem>().ToList();
+            bool check = items.Any(p => !p.IsChecked);
+            foreach (var p in items) p.IsChecked = check;
+            UpdateExample();
+        }
+    }
+
+    private void ShiftDate_Click(object sender, RoutedEventArgs e)
+    {
+        var targets = Visible.Where(p => p.IsChecked).ToList();
+        if (targets.Count == 0) { StatusText.Text = "Bitte zuerst Fotos markieren, deren Datum verschoben werden soll."; return; }
+        var dlg = new ShiftDateWindow(this, targets.Count);
+        if (dlg.ShowDialog() != true || dlg.Delta == TimeSpan.Zero) return;
+        foreach (var p in targets) { p.DateTaken = p.DateTaken + dlg.Delta; p.DateEdited = true; }
+        if (PhotoList.SelectedItem is PhotoItem sel) ShowDate(sel.DateTaken);
+        RefreshGrouping();
+        UpdateExample();
+        StatusText.Text = $"Datum von {targets.Count} markierten Fotos um {(dlg.Delta < TimeSpan.Zero ? "-" : "+")}{dlg.Delta.Duration():d\\.hh\\:mm} (Tage.Std:Min) verschoben.";
+    }
 
     private void NoGpsOnly_Click(object sender, RoutedEventArgs e)
     {
@@ -914,7 +1103,13 @@ public partial class MainWindow : Window
         if (PhotoList.SelectedItem is not PhotoItem photo) return;
         var img = LoadImage(photo.Path, 3000) ?? photo.Thumb;
         if (img == null) return;
-        new ImageViewer(this, photo.Name, img).Show();
+        var list = Visible.ToList();
+        int idx = Math.Max(0, list.IndexOf(photo));
+        new ImageViewer(this, photo.Name, img, i =>
+        {
+            var ph = list[i];
+            return (ph.Name, LoadImage(ph.Path, 3000) ?? ph.Thumb);
+        }, list.Count, idx).Show();
     }
 
     private bool _dragCandidate;
@@ -1252,7 +1447,7 @@ public partial class MainWindow : Window
             photo.DateTaken = value.Value;
             photo.DateEdited = true;
         }
-        if (targets.Count > 0) UpdateExample();
+        if (targets.Count > 0) { RefreshGrouping(); UpdateExample(); }
     }
 
     private void DatePick_Changed(object sender, SelectionChangedEventArgs e) => ApplyDateToSelected();
@@ -1271,6 +1466,7 @@ public partial class MainWindow : Window
         var targets = Visible.Where(p => p.IsChecked).ToList();
         if (targets.Count == 0) { StatusText.Text = "Markieren Sie zuerst die Fotos, die dieses Datum bekommen sollen."; return; }
         foreach (var p in targets) { p.DateTaken = value.Value; p.DateEdited = true; }
+        RefreshGrouping();
         RememberDate(value.Value);
         UpdateExample();
         StatusText.Text = $"Datum {value.Value:dd.MM.yyyy HH:mm:ss} für {targets.Count} markierte Fotos gesetzt.";
@@ -1311,6 +1507,7 @@ public partial class MainWindow : Window
         ApplyButton.Content = OverwriteBox.IsChecked != true ? $"Standort auf {what} anwenden"
             : RenameBox.IsChecked == true ? $"{what} umbenennen und überschreiben"
             : $"{what} direkt taggen (Name bleibt)";
+        UpdateSummaryAndSteps();
     }
 
     // ---------- Anwenden ----------
@@ -1453,10 +1650,11 @@ public partial class MainWindow : Window
             State = p.State,
             Place = p.Place,
             Coords = p.Lat.ToString("0.00000", inv) + ", " + p.Lon.ToString("0.00000", inv),
-            Hint = p.DuplicateOf == null ? "" : "Mögliches Duplikat: " + Path.GetFileName(p.DuplicateOf)
+            Hint = p.DuplicateOf == null ? "" : "Mögliches Duplikat: " + Path.GetFileName(p.DuplicateOf),
+            Lat = p.Lat, Lon = p.Lon, Date = p.Date, FromLat = p.Photo.Lat, FromLon = p.Photo.Lon
         }).ToList();
 
-        var planWin = new PlanWindow(this, rows, target, overwrite, dupCount);
+        var planWin = new PlanWindow(this, rows, target, overwrite, dupCount, Map.CoreWebView2?.Environment);
         if (planWin.ShowDialog() != true)
         {
             StatusText.Text = "Abgebrochen. Es wurde nichts geschrieben.";
@@ -1774,6 +1972,7 @@ public partial class MainWindow : Window
 
     private void FileDate_Changed(object sender, RoutedEventArgs e)
     {
+        UpdateExample();
         _settings.SetFileDate = FileDateBox.IsChecked == true;
         _settings.WritePlaceText = PlaceTextBox.IsChecked == true;
         _settings.KeepExifDate = KeepDateBox.IsChecked == true;

@@ -105,3 +105,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - "Datum nicht uebernehmen (nur GPS)" am Anwenden-Button; Standarddatum 01.01.2000 im Datums-Aufklappmenue (v1.12).
 
 - Datumsmenue: "Unbekanntes Datum 01.01.1900" fuer Fotos ohne bekanntes Aufnahmedatum (v1.13).
+
+- Neues Layout (v1.14): Schrittleiste, Ordner-Kopfzeile, Menue "Optionen", Filter-Chips, Menues Auswahl/Zuordnen/Datum/..., Zusammenfassung in der Aktionsleiste; Filter "Datum unbekannt", Datum verschieben, Pin zuweisen, nach Tag gruppieren, GPS entfernen, Vorschaukarte und Export (CSV/GPX), Bildwechsel im Viewer.

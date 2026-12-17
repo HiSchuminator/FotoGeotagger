@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 
 namespace FotoGeotagger;
 
-// Großansicht mit Zoom (Mausrad, +/-), Verschieben (Ziehen, Pfeiltasten), Doppelklick/0 = einpassen, 1 = 100 %, Esc = schließen.
+// Großansicht mit Zoom (Mausrad, +/-), Verschieben (Ziehen, Pfeiltasten), Doppelklick/0 = einpassen, 1 = 100 %, Bild auf/ab = nächstes Foto, Esc = schließen.
 public class ImageViewer : Window
 {
     private readonly Image _img;
@@ -19,8 +19,15 @@ public class ImageViewer : Window
     private bool _dragging;
     private bool _fitted = true;
 
-    public ImageViewer(Window owner, string title, BitmapSource source)
+    private readonly Func<int, (string Title, BitmapSource? Image)>? _provider;
+    private readonly int _count;
+    private int _index;
+
+    // provider/count/index: Blättern durch die Fotoliste (Bild-auf/-ab oder Pfeil links/rechts bei eingepasstem Bild).
+    public ImageViewer(Window owner, string title, BitmapSource source,
+                       Func<int, (string Title, BitmapSource? Image)>? provider = null, int count = 1, int index = 0)
     {
+        _provider = provider; _count = count; _index = index;
         Owner = owner;
         Title = title;
         Width = SystemParameters.WorkArea.Width * 0.9;
@@ -94,7 +101,26 @@ public class ImageViewer : Window
     private void ZoomAt(Point p, double factor) => SetScale(_scale.ScaleX * factor, p);
 
     private void UpdateInfo() =>
-        _info.Text = $"{_scale.ScaleX * 100:0} %   ·   Mausrad = Zoom, Ziehen = Verschieben, Doppelklick = einpassen, 1 = 100 %, Esc = schließen";
+        _info.Text = $"{_scale.ScaleX * 100:0} %   ·   Mausrad = Zoom, Ziehen = Verschieben, Doppelklick = einpassen, 1 = 100 %, Bild auf/ab = nächstes Foto, Esc = schließen";
+
+    private void Navigate(int dir)
+    {
+        if (_provider == null || _count < 2) return;
+        for (int tries = 0; tries < _count; tries++)
+        {
+            _index = (_index + dir + _count) % _count;
+            var (title, image) = _provider(_index);
+            if (image == null) continue;
+            Title = title;
+            _img.Source = image;
+            _img.Width = image.PixelWidth * 96.0 / image.DpiX;
+            _img.Height = image.PixelHeight * 96.0 / image.DpiY;
+            Canvas.SetLeft(_img, -_img.Width / 2);
+            Canvas.SetTop(_img, -_img.Height / 2);
+            FitToWindow();
+            return;
+        }
+    }
 
     private void OnKey(object sender, KeyEventArgs e)
     {
@@ -106,8 +132,10 @@ public class ImageViewer : Window
             case Key.Subtract or Key.OemMinus: SetScale(_scale.ScaleX / 1.25); break;
             case Key.D0 or Key.NumPad0: FitToWindow(); break;
             case Key.D1 or Key.NumPad1: SetScale(1.0); break;
-            case Key.Left: _move.X += step; break;
-            case Key.Right: _move.X -= step; break;
+            case Key.PageUp: Navigate(-1); break;
+            case Key.PageDown: Navigate(1); break;
+            case Key.Left: if (_fitted) Navigate(-1); else _move.X += step; break;
+            case Key.Right: if (_fitted) Navigate(1); else _move.X -= step; break;
             case Key.Up: _move.Y += step; break;
             case Key.Down: _move.Y -= step; break;
             default: return;

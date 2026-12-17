@@ -265,15 +265,18 @@ public static class TiffExif
             replaceInIfd0.Add(TagDateTime);
         }
 
-        // GPS
-        var gps = gpsEntries.Where(e => e.Tag > 4).ToList();
-        gps.Add(new Entry { Tag = 0, Type = Byte, Count = 4, Raw = new byte[] { 2, 3, 0, 0 } });
-        gps.Add(AsciiEntry(1, lat >= 0 ? "N" : "S"));
-        gps.Add(DmsEntry(2, lat));
-        gps.Add(AsciiEntry(3, lon >= 0 ? "E" : "W"));
-        gps.Add(DmsEntry(4, lon));
-        uint gpsOffset = WriteIfd(gps, 0);
-        newIfd0.Add(LongEntry(TagGpsIfd, gpsOffset));
+        // GPS (lat = NaN: Standort entfernen, es bleibt kein GPS-Verzeichnis)
+        if (!double.IsNaN(lat))
+        {
+            var gps = gpsEntries.Where(e => e.Tag > 4).ToList();
+            gps.Add(new Entry { Tag = 0, Type = Byte, Count = 4, Raw = new byte[] { 2, 3, 0, 0 } });
+            gps.Add(AsciiEntry(1, lat >= 0 ? "N" : "S"));
+            gps.Add(DmsEntry(2, lat));
+            gps.Add(AsciiEntry(3, lon >= 0 ? "E" : "W"));
+            gps.Add(DmsEntry(4, lon));
+            uint gpsOffset = WriteIfd(gps, 0);
+            newIfd0.Add(LongEntry(TagGpsIfd, gpsOffset));
+        }
 
         // neues Hauptverzeichnis: alte Einträge bleiben (mit gültigen Verweisen auf die alten Daten)
         var ifd0Final = ifd0.Where(e => !replaceInIfd0.Contains(e.Tag)).Concat(newIfd0);
