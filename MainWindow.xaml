@@ -159,8 +159,9 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="*" MinHeight="120"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition x:Name="DetailRow" Height="190" MinHeight="110"/>
                     </Grid.RowDefinitions>
 
                     <WrapPanel Grid.Row="0">
@@ -214,6 +215,8 @@
                         <Button Content="⋯" Padding="10,3" Margin="0,0,6,4" Click="OpenMenu_Click" ToolTip="Weitere Aktionen">
                             <Button.ContextMenu>
                                 <ContextMenu>
+                                    <MenuItem Header="Markierte Fotos teilen … (WhatsApp, E-Mail, Teams)" Click="Share_Click"/>
+                                    <Separator/>
                                     <MenuItem Header="GPS bei markierten Fotos entfernen …" Click="RemoveGps_Click"/>
                                 </ContextMenu>
                             </Button.ContextMenu>
@@ -263,7 +266,9 @@
                 </ListBox>
 
                     <!-- Foto-Detail: Vorschau und Aufnahmedatum des gewählten Fotos -->
-                    <Border Grid.Row="4" Margin="0,8,0,0" Height="190" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
+                    <GridSplitter Grid.Row="4" Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                                  ToolTip="Ziehen, um die Vorschau größer oder kleiner zu machen"/>
+                    <Border Grid.Row="5" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="260"/>
@@ -377,6 +382,8 @@
                         ToolTip="Die im letzten Lauf erstellten Fotos in den Papierkorb verschieben (Originale bleiben unverändert)"/>
                 <Button DockPanel.Dock="Right" Content="Anleitung (F1)" Margin="8,0,0,0" Click="Help_Click"
                         Style="{StaticResource GhostButton}" ToolTip="Bedienungsanleitung mit allen Funktionen"/>
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource Muted}" FontSize="12"
+                           ToolTip="Installierte Version von Foto-Geotagger"/>
                 <Button DockPanel.Dock="Right" Content="Protokoll" Margin="8,0,0,0" Click="OpenLog_Click"
                         Style="{StaticResource GhostButton}"
                         ToolTip="Protokoll aller Läufe öffnen (CSV)"/>

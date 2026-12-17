@@ -11,7 +11,7 @@ public class InputWindow : Window
     public string Value => _box.Text;
     private readonly TextBox _box;
 
-    public InputWindow(Window owner, string title, string label, string initial = "")
+    public InputWindow(Window owner, string title, string label, string initial = "", string okText = "Speichern")
     {
         Owner = owner;
         Title = title;
@@ -20,12 +20,12 @@ public class InputWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF7));
 
         var panel = new StackPanel { Margin = new Thickness(16) };
-        panel.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 6) });
+        panel.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
         _box = new TextBox { Text = initial };
         panel.Children.Add(_box);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-        var ok = new Button { Content = "Speichern", Padding = new Thickness(18, 7, 18, 7), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        var ok = new Button { Content = okText, Padding = new Thickness(18, 7, 18, 7), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
         ok.Click += (_, _) => DialogResult = true;
         var cancel = new Button { Content = "Abbrechen", Padding = new Thickness(18, 7, 18, 7), IsCancel = true };
         buttons.Children.Add(ok);

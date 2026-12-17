@@ -29,6 +29,12 @@ public partial class MainWindow : Window
         PhotoList.ItemsSource = _photos;
         InitFormats();
         foreach (var key in HistoryKeys) FillHistory(key);
+        {
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            string v = ver == null ? "" : $"{ver.Major}.{ver.Minor}";
+            VersionText.Text = "Version " + v;
+            Title = "Foto-Geotagger " + v;
+        }
         RestoreUiState();
         Closing += (_, _) => SaveUiState();
         CollectionViewSource.GetDefaultView(_photos).Filter = o => o is PhotoItem p && IsVisible(p);
@@ -60,6 +66,7 @@ public partial class MainWindow : Window
         WindowState = s.WinMaximized ? WindowState.Maximized : WindowState.Normal;
 
         if (s.ColList is double c0 && c0 >= 460 && c0 <= 1300) BodyGrid.ColumnDefinitions[0].Width = new GridLength(c0);
+        if (s.DetailHeight is double dh && dh >= 110 && dh <= 900) DetailRow.Height = new GridLength(dh);
 
         if (!string.IsNullOrWhiteSpace(s.NamePattern)) PatternBox.Text = s.NamePattern;
         TargetBox.Text = s.TargetFolder;
@@ -89,6 +96,7 @@ public partial class MainWindow : Window
         var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (b.Width > 0 && b.Height > 0) { s.WinLeft = b.Left; s.WinTop = b.Top; s.WinWidth = b.Width; s.WinHeight = b.Height; }
         s.ColList = BodyGrid.ColumnDefinitions[0].ActualWidth;
+        s.DetailHeight = DetailRow.ActualHeight;
         s.Save();
     }
     private readonly TaskCompletionSource _mapReadyTcs = new();
@@ -469,6 +477,31 @@ public partial class MainWindow : Window
     }
 
     // Entfernt den Standort aus den markierten Originalfotos (z. B. falsch getaggte Fotos).
+    private async void Share_Click(object sender, RoutedEventArgs e)
+    {
+        var targets = Visible.Where(p => p.IsChecked).ToList();
+        if (targets.Count == 0 && PhotoList.SelectedItem is PhotoItem sel) targets.Add(sel);
+        if (targets.Count == 0) { StatusText.Text = "Markieren Sie die Fotos, die geteilt werden sollen."; return; }
+        if (targets.Count > 20 && MessageBox.Show(this, $"{targets.Count} Fotos teilen? Das sind recht viele.", "Teilen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+        var dlg = new InputWindow(this, "Fotos teilen", "Nachricht oder Frage zu den Fotos (optional). Die Fotos werden verkleinert und ohne GPS/EXIF geteilt, die Originale bleiben unverändert:", "", "Teilen …");
+        if (dlg.ShowDialog() != true) return;
+        string text = dlg.Value.Trim();
+        try
+        {
+            StatusText.Text = "Fotos werden für das Teilen vorbereitet …";
+            ShareHelper.CleanOld();
+            var files = await Task.Run(() => targets.Select(p => ShareHelper.PrepareCopy(p.Path, 1600)).ToList());
+            if (text.Length > 0) { try { Clipboard.SetText(text); } catch { } }
+            await ShareHelper.ShowAsync(this, files, text);
+            StatusText.Text = $"{files.Count} {(files.Count == 1 ? "Foto" : "Fotos")} zum Teilen bereit." + (text.Length > 0 ? " Die Nachricht liegt auch in der Zwischenablage (Strg+V)." : "");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Teilen nicht möglich: " + ex.Message;
+        }
+    }
+
     private async void RemoveGps_Click(object sender, RoutedEventArgs e)
     {
         var targets = Visible.Where(p => p.IsChecked && p.HasGps).ToList();

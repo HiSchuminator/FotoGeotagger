@@ -43,6 +43,7 @@ public class AppSettings
     public bool WinMaximized { get; set; } = true;
     public double? ColLeft { get; set; }
     public double? ColList { get; set; }
+    public double? DetailHeight { get; set; }
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
 
