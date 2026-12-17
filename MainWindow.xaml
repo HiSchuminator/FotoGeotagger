@@ -368,33 +368,54 @@
         </Grid>
 
         <!-- Aktionsleiste: Zusammenfassung und Schreiben -->
-        <Border Grid.Row="2" Background="#EFEFEF" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="14,10">
-            <DockPanel>
-                <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Standort auf Fotos anwenden"
-                        Background="#191919" Foreground="White" Margin="14,0,0,0" Click="Apply_Click"/>
-                <CheckBox x:Name="KeepDateBox" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="14,0,0,0"
-                          Checked="FileDate_Changed" Unchecked="FileDate_Changed"
-                          ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn oben ein anderes Datum eingestellt ist.">
-                    <TextBlock Text="Datum nicht übernehmen (nur GPS)"/>
-                </CheckBox>
-                <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Letzten Lauf rückgängig" Margin="14,0,0,0"
-                        IsEnabled="False" Click="Undo_Click"
-                        ToolTip="Die im letzten Lauf erstellten Fotos in den Papierkorb verschieben (Originale bleiben unverändert)"/>
-                <Button DockPanel.Dock="Right" Content="Anleitung (F1)" Margin="8,0,0,0" Click="Help_Click"
-                        Style="{StaticResource GhostButton}" ToolTip="Bedienungsanleitung mit allen Funktionen"/>
-                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource Muted}" FontSize="12"
-                           ToolTip="Installierte Version von Foto-Geotagger"/>
-                <Button DockPanel.Dock="Right" Content="Protokoll" Margin="8,0,0,0" Click="OpenLog_Click"
-                        Style="{StaticResource GhostButton}"
-                        ToolTip="Protokoll aller Läufe öffnen (CSV)"/>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="SummaryText" FontWeight="SemiBold" Margin="0,0,0,2" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="ArchiveStatus" Foreground="{StaticResource Accent}" FontSize="12" Margin="0,0,0,2"/>
-                    <TextBlock x:Name="StatusText" Text="Quellordner wählen, Foto markieren, Punkt auf der Karte setzen."
-                               Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
-                    <ProgressBar x:Name="Progress" Height="6" Minimum="0" Maximum="1" Value="0"/>
-                </StackPanel>
-            </DockPanel>
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <ProgressBar x:Name="Progress" Grid.Row="0" Height="3" Minimum="0" Maximum="1" Value="0"
+                             BorderThickness="0" Background="#EEF1F4" Foreground="{StaticResource Accent}"/>
+
+                <Grid Grid.Row="1" Margin="18,12,18,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,20,0">
+                        <TextBlock x:Name="SummaryText" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,3" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="StatusText" Text="Quellordner wählen, Foto markieren, Punkt auf der Karte setzen."
+                                   Foreground="{StaticResource Muted}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <CheckBox x:Name="KeepDateBox" VerticalAlignment="Center" Margin="0,0,18,0"
+                                  Checked="FileDate_Changed" Unchecked="FileDate_Changed"
+                                  ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn oben ein anderes Datum eingestellt ist.">
+                            <TextBlock Text="Datum nicht übernehmen (nur GPS)"/>
+                        </CheckBox>
+                        <Button x:Name="UndoButton" Content="↶  Rückgängig" Padding="14,10" Margin="0,0,10,0"
+                                IsEnabled="False" Click="Undo_Click"
+                                ToolTip="Letzten Lauf rückgängig machen: Die erstellten Fotos wandern in den Papierkorb, die Originale bleiben unverändert"/>
+                        <Button x:Name="ApplyButton" Content="Standort auf Fotos anwenden" Padding="22,10" FontWeight="SemiBold"
+                                Background="#191919" Foreground="White" Click="Apply_Click"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Fußzeile: Archiv-Hinweis, Protokoll, Anleitung, Version -->
+                <Border Grid.Row="2" Background="#F6F7F9" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="18,2">
+                    <DockPanel>
+                        <TextBlock x:Name="VersionText" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="14,0,0,0"
+                                   Foreground="#9A9A9A" FontSize="11.5" ToolTip="Installierte Version von Foto-Geotagger"/>
+                        <Rectangle DockPanel.Dock="Right" Width="1" Height="12" Fill="#D0D4D9" Margin="6,0,0,0"/>
+                        <Button DockPanel.Dock="Right" Content="Anleitung (F1)" Padding="8,3" Margin="0,0,0,0" FontSize="12"
+                                Style="{StaticResource GhostButton}" Click="Help_Click" ToolTip="Bedienungsanleitung mit allen Funktionen"/>
+                        <Button DockPanel.Dock="Right" Content="Protokoll" Padding="8,3" FontSize="12"
+                                Style="{StaticResource GhostButton}" Click="OpenLog_Click" ToolTip="Protokoll aller Läufe öffnen (CSV)"/>
+                        <TextBlock x:Name="ArchiveStatus" Foreground="{StaticResource Accent}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </Border>
+            </Grid>
         </Border>
     </Grid>
 </Window>

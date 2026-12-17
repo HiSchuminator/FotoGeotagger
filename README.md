@@ -109,3 +109,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Neues Layout (v1.14): Schrittleiste, Ordner-Kopfzeile, Menue "Optionen", Filter-Chips, Menues Auswahl/Zuordnen/Datum/..., Zusammenfassung in der Aktionsleiste; Filter "Datum unbekannt", Datum verschieben, Pin zuweisen, nach Tag gruppieren, GPS entfernen, Vorschaukarte und Export (CSV/GPX), Bildwechsel im Viewer.
 
 - Teilen ueber den Windows-Teilen-Dialog (WhatsApp, E-Mail, Teams) mit Nachricht; Version in Titelleiste und Fussleiste; Vorschaubereich per Trennlinie in der Hoehe verstellbar (v1.15).
+
+- Untere Aktionsleiste neu gestaltet: Fortschritt als duenner Streifen, Zusammenfassung links, Aktionen rechts, Fusszeile mit Protokoll, Anleitung und Version (v1.16).
