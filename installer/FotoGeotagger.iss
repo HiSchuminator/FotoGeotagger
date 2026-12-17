@@ -3,6 +3,9 @@
 ; Installiert pro Benutzer (ohne Administratorrechte) nach %LOCALAPPDATA%\Programs\Foto-Geotagger.
 
 #define AppName "Foto-Geotagger"
+#ifndef PublishDir
+#define PublishDir "..\publish"
+#endif
 #define AppVersion "1.12"
 #define AppExe "FotoGeotagger.exe"
 
@@ -33,9 +36,9 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Name: "desktopicon"; Description: "Symbol auf dem Desktop anlegen"; GroupDescription: "Zusätzliche Symbole:"; Flags: unchecked
 
 [Files]
-Source: "..\publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\publish\Web\*"; DestDir: "{app}\Web"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\publish\Beispielbilder\*"; DestDir: "{app}\Beispielbilder"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PublishDir}\Web\*"; DestDir: "{app}\Web"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\Beispielbilder\*"; DestDir: "{app}\Beispielbilder"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
