@@ -6,7 +6,7 @@
 #ifndef PublishDir
 #define PublishDir "..\publish"
 #endif
-#define AppVersion "1.16"
+#define AppVersion "1.17"
 #define AppExe "FotoGeotagger.exe"
 
 [Setup]
@@ -47,6 +47,13 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{#AppName} jetzt starten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: RelaunchRequested
+
+[Code]
+function RelaunchRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 
 

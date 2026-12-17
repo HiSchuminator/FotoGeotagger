@@ -111,3 +111,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Teilen ueber den Windows-Teilen-Dialog (WhatsApp, E-Mail, Teams) mit Nachricht; Version in Titelleiste und Fussleiste; Vorschaubereich per Trennlinie in der Hoehe verstellbar (v1.15).
 
 - Untere Aktionsleiste neu gestaltet: Fortschritt als duenner Streifen, Zusammenfassung links, Aktionen rechts, Fusszeile mit Protokoll, Anleitung und Version (v1.16).
+
+- HEIC/RAW-Unterstuetzung (v1.17): Dateien bleiben unveraendert, Standort/Datum in XMP-Begleitdatei. Manuelle Update-Pruefung mit Download und Installation ("Nach Update suchen").

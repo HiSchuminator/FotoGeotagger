@@ -169,6 +169,8 @@
                         <ToggleButton x:Name="FmtJpg" Style="{StaticResource Chip}" Content="JPG" Click="Fmt_Click"/>
                         <ToggleButton x:Name="FmtTiff" Style="{StaticResource Chip}" Content="TIFF" Click="Fmt_Click"/>
                         <ToggleButton x:Name="FmtPng" Style="{StaticResource Chip}" Content="PNG" Click="Fmt_Click"/>
+                        <ToggleButton x:Name="FmtRaw" Style="{StaticResource Chip}" Content="HEIC/RAW" Click="Fmt_Click"
+                                      ToolTip="HEIC und Kamera-RAW (DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF …). Diese Dateien bleiben unverändert, der Standort kommt in eine XMP-Begleitdatei."/>
                         <ToggleButton x:Name="NoGpsOnlyBox" Style="{StaticResource Chip}" Content="nur ohne GPS" Checked="NoGpsOnly_Click" Unchecked="NoGpsOnly_Click"
                                       ToolTip="Blendet alle Fotos aus, die bereits einen Standort haben"/>
                         <ToggleButton x:Name="UnknownDateBox" Style="{StaticResource Chip}" Content="Datum unbekannt" Checked="UnknownDate_Click" Unchecked="UnknownDate_Click"
@@ -408,6 +410,9 @@
                         <TextBlock x:Name="VersionText" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="14,0,0,0"
                                    Foreground="#9A9A9A" FontSize="11.5" ToolTip="Installierte Version von Foto-Geotagger"/>
                         <Rectangle DockPanel.Dock="Right" Width="1" Height="12" Fill="#D0D4D9" Margin="6,0,0,0"/>
+                        <Button DockPanel.Dock="Right" Content="Nach Update suchen" Padding="8,3" FontSize="12"
+                                Style="{StaticResource GhostButton}" Click="CheckUpdate_Click"
+                                ToolTip="Prüft auf GitHub, ob eine neuere Version vorliegt, und installiert sie auf Wunsch"/>
                         <Button DockPanel.Dock="Right" Content="Anleitung (F1)" Padding="8,3" Margin="0,0,0,0" FontSize="12"
                                 Style="{StaticResource GhostButton}" Click="Help_Click" ToolTip="Bedienungsanleitung mit allen Funktionen"/>
                         <Button DockPanel.Dock="Right" Content="Protokoll" Padding="8,3" FontSize="12"

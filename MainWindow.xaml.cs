@@ -434,7 +434,11 @@ public partial class MainWindow : Window
     private void InitFormats()
     {
         if (_settings.Formats != null)
+        {
             _enabledFormats = new HashSet<string>(_settings.Formats.Where(f => ImageFormats.Names.Contains(f)));
+            // Alter Stand "alle drei Formate": neues Format RAW/HEIC mit einschalten
+            if (_enabledFormats.Contains("JPG") && _enabledFormats.Contains("TIFF") && _enabledFormats.Contains("PNG")) _enabledFormats.Add("RAW/HEIC");
+        }
         SyncFormatBoxes();
         _subInit = true;
         SubfolderBox.IsChecked = _settings.IncludeSubfolders;
@@ -452,6 +456,7 @@ public partial class MainWindow : Window
         FmtJpg.IsChecked = _enabledFormats.Contains("JPG");
         FmtTiff.IsChecked = _enabledFormats.Contains("TIFF");
         FmtPng.IsChecked = _enabledFormats.Contains("PNG");
+        FmtRaw.IsChecked = _enabledFormats.Contains("RAW/HEIC");
         FmtAll.IsChecked = _enabledFormats.Count == ImageFormats.Names.Length;
         _updatingFmt = false;
     }
@@ -477,6 +482,51 @@ public partial class MainWindow : Window
     }
 
     // Entfernt den Standort aus den markierten Originalfotos (z. B. falsch getaggte Fotos).
+    private bool _updateBusy;
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updateBusy) return;
+        _updateBusy = true;
+        try
+        {
+            StatusText.Text = "Suche nach Updates …";
+            UpdateInfo? info;
+            try { info = await UpdateChecker.CheckAsync(); }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Update-Prüfung nicht möglich: " + (ex is System.Net.Http.HttpRequestException ? "keine Verbindung zu GitHub." : ex.Message);
+                return;
+            }
+            if (info == null)
+            {
+                StatusText.Text = $"Du hast bereits die neueste Version ({UpdateChecker.Current.Major}.{UpdateChecker.Current.Minor}).";
+                MessageBox.Show(this, $"Foto-Geotagger ist aktuell (Version {UpdateChecker.Current.Major}.{UpdateChecker.Current.Minor}).", "Update", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            string notes = info.Notes.Trim();
+            if (notes.Length > 600) notes = notes[..600] + " …";
+            var ask = MessageBox.Show(this,
+                $"Neue Version {info.Version.Major}.{info.Version.Minor} verfügbar (installiert: {UpdateChecker.Current.Major}.{UpdateChecker.Current.Minor}).\n\n" +
+                (notes.Length > 0 ? notes + "\n\n" : "") +
+                $"Jetzt herunterladen ({info.Size / 1048576.0:0} MB) und installieren? Das Programm wird dabei beendet und danach neu gestartet.",
+                "Update verfügbar", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (ask != MessageBoxResult.Yes) { StatusText.Text = $"Update {info.Version.Major}.{info.Version.Minor} verfügbar, nicht installiert."; return; }
+
+            Progress.Value = 0;
+            var prog = new Progress<double>(v => { Progress.Maximum = 1; Progress.Value = v; StatusText.Text = $"Update wird geladen … {v:P0}"; });
+            string file;
+            try { file = await UpdateChecker.DownloadAsync(info, prog); }
+            catch (Exception ex) { StatusText.Text = "Download fehlgeschlagen: " + ex.Message; Progress.Value = 0; return; }
+            Progress.Value = 0;
+            StatusText.Text = "Installation wird gestartet …";
+            try { UpdateChecker.LaunchInstaller(file); }
+            catch (Exception ex) { StatusText.Text = "Installer konnte nicht gestartet werden: " + ex.Message; return; }
+            Application.Current.Shutdown();
+        }
+        finally { _updateBusy = false; }
+    }
+
     private async void Share_Click(object sender, RoutedEventArgs e)
     {
         var targets = Visible.Where(p => p.IsChecked).ToList();
@@ -504,8 +554,15 @@ public partial class MainWindow : Window
 
     private async void RemoveGps_Click(object sender, RoutedEventArgs e)
     {
-        var targets = Visible.Where(p => p.IsChecked && p.HasGps).ToList();
-        if (targets.Count == 0) { StatusText.Text = "Markieren Sie Fotos mit GPS-Daten, bei denen der Standort entfernt werden soll."; return; }
+        int rawSkipped = Visible.Count(p => p.IsChecked && p.HasGps && ImageFormats.IsSidecar(p.Path));
+        var targets = Visible.Where(p => p.IsChecked && p.HasGps && !ImageFormats.IsSidecar(p.Path)).ToList();
+        if (targets.Count == 0)
+        {
+            StatusText.Text = rawSkipped > 0
+                ? "Bei HEIC/RAW-Fotos lässt sich der Standort nicht entfernen (die Dateien werden nie verändert). Lösche stattdessen die zugehörige .xmp-Datei."
+                : "Markieren Sie Fotos mit GPS-Daten, bei denen der Standort entfernt werden soll.";
+            return;
+        }
         var answer = MessageBox.Show(this,
             $"Bei {targets.Count} {(targets.Count == 1 ? "Foto" : "Fotos")} den Standort (GPS) entfernen?\n\n" +
             "Das ändert die Originaldateien direkt im Ordner und lässt sich nicht rückgängig machen. Aufnahmedatum und Bildinhalt bleiben unverändert.",
@@ -719,6 +776,7 @@ public partial class MainWindow : Window
         if (FmtJpg.IsChecked == true) _enabledFormats.Add("JPG");
         if (FmtTiff.IsChecked == true) _enabledFormats.Add("TIFF");
         if (FmtPng.IsChecked == true) _enabledFormats.Add("PNG");
+        if (FmtRaw.IsChecked == true) _enabledFormats.Add("RAW/HEIC");
         SyncFormatBoxes();
         FormatsChanged();
     }
@@ -754,7 +812,7 @@ public partial class MainWindow : Window
         var dlg = new OpenFileDialog
         {
             Title = "Ein Foto im Quellordner wählen – der Ordner wird übernommen",
-            Filter = "Fotos (JPG, TIFF, PNG)|*.jpg;*.jpeg;*.tif;*.tiff;*.png|Alle Dateien (*.*)|*.*",
+            Filter = "Fotos (JPG, TIFF, PNG, HEIC, RAW)|*.jpg;*.jpeg;*.tif;*.tiff;*.png;*.heic;*.heif;*.hif;*.dng;*.cr2;*.cr3;*.nef;*.nrw;*.arw;*.orf;*.rw2;*.raf;*.pef;*.srw|Alle Dateien (*.*)|*.*",
             CheckFileExists = true
         };
         string start = NormalizePath(SourceBox.Text);
@@ -912,7 +970,7 @@ public partial class MainWindow : Window
         Progress.Value = 0;
         UpdateCount();
         StatusText.Text = _photos.Count == 0
-            ? (subs ? "Im Ordner und seinen Unterordnern wurden keine Fotos (JPG, TIFF, PNG) gefunden." : "Im Ordner wurden keine Fotos (JPG, TIFF, PNG) gefunden.")
+            ? (subs ? "Im Ordner und seinen Unterordnern wurden keine Fotos (JPG, TIFF, PNG, HEIC, RAW) gefunden." : "Im Ordner wurden keine Fotos (JPG, TIFF, PNG, HEIC, RAW) gefunden.")
             : "Fotos markieren und einen Punkt auf der Karte setzen.";
         UpdateExample();
         RefreshSourcePins();
@@ -925,12 +983,16 @@ public partial class MainWindow : Window
         try
         {
             File.Copy(source, local);
+            bool side = ImageFormats.IsSidecar(source);
+            if (side && File.Exists(XmpSidecar.PathFor(source))) File.Copy(XmpSidecar.PathFor(source), XmpSidecar.PathFor(local));
             ExifHelper.WriteGps(local, item.Lat, item.Lon, item.WritesDate ? item.Date : null, place);
             File.Copy(local, dest, overwriteDest);
+            if (side) File.Copy(XmpSidecar.PathFor(local), XmpSidecar.PathFor(dest), true);
         }
         finally
         {
             try { if (File.Exists(local)) File.Delete(local); } catch { /* egal */ }
+            XmpSidecar.DeleteFor(local);
         }
     }
 
@@ -948,6 +1010,7 @@ public partial class MainWindow : Window
     // Lädt ein Foto verkleinert und dreht es nach der EXIF-Ausrichtung (Handyfotos).
     private static BitmapSource? LoadImage(string path, int decodeWidth)
     {
+        if (ImageFormats.IsSidecar(path)) return RawFormats.LoadPreview(path, decodeWidth);
         try
         {
             // Datei nur kurz und ohne Sperre öffnen, damit sie danach umbenannt oder ersetzt werden kann.
@@ -1760,13 +1823,16 @@ public partial class MainWindow : Window
                                 if (string.Equals(item.Dest, photo.Path, StringComparison.OrdinalIgnoreCase))
                                 {
                                     File.Move(tmp, item.Dest, true);
+                                    if (ImageFormats.IsSidecar(item.Dest)) XmpSidecar.MoveWith(tmp, item.Dest);
                                 }
                                 else
                                 {
                                     File.Move(tmp, item.Dest);
+                                    if (ImageFormats.IsSidecar(item.Dest)) XmpSidecar.MoveWith(tmp, item.Dest);
                                     try
                                     {
                                         File.Delete(photo.Path);
+                                        if (ImageFormats.IsSidecar(photo.Path)) XmpSidecar.DeleteFor(photo.Path);
                                     }
                                     catch
                                     {
@@ -1779,6 +1845,7 @@ public partial class MainWindow : Window
                             catch
                             {
                                 try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* egal */ }
+                                XmpSidecar.DeleteFor(tmp);
                                 throw;
                             }
                             StampFileDate(item.Dest, item.Date);
@@ -1794,6 +1861,7 @@ public partial class MainWindow : Window
                         {
                             // Keine halbfertige Kopie zurücklassen.
                             try { File.Delete(item.Dest); } catch { /* egal */ }
+                            if (ImageFormats.IsSidecar(item.Dest)) XmpSidecar.DeleteFor(item.Dest);
                             throw;
                         }
                         StampFileDate(item.Dest, item.Date);
@@ -2114,6 +2182,10 @@ public partial class MainWindow : Window
                     Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                     Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
                 removed.Add(f);
+                if (ImageFormats.IsSidecar(f) && File.Exists(XmpSidecar.PathFor(f)))
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(XmpSidecar.PathFor(f),
+                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
             }
             catch
             {

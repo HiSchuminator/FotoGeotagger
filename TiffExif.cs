@@ -9,27 +9,34 @@ public record ImageMeta(DateTime? Date, double? Lat, double? Lon);
 // Unterstützte Dateiformate und ihre Zuordnung zu den Haken in der Oberfläche.
 public static class ImageFormats
 {
-    public static readonly string[] Names = { "JPG", "TIFF", "PNG" };
+    public static readonly string[] Names = { "JPG", "TIFF", "PNG", "RAW/HEIC" };
 
-    public static string? GroupOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    public static string? GroupOf(string path)
     {
-        ".jpg" or ".jpeg" => "JPG",
-        ".tif" or ".tiff" => "TIFF",
-        ".png" => "PNG",
-        _ => null
-    };
+        switch (Path.GetExtension(path).ToLowerInvariant())
+        {
+            case ".jpg": case ".jpeg": return "JPG";
+            case ".tif": case ".tiff": return "TIFF";
+            case ".png": return "PNG";
+        }
+        return RawFormats.IsRawOrHeic(path) ? "RAW/HEIC" : null;
+    }
+
+    // HEIC/RAW bleiben unverändert; Standort und Datum stehen in einer XMP-Begleitdatei.
+    public static bool IsSidecar(string path) => GroupOf(path) == "RAW/HEIC";
 
     public static bool IsSupported(string path) => GroupOf(path) != null;
 
-    public static bool IsNative(string path) => GroupOf(path) is "TIFF" or "PNG";
+    public static bool IsNative(string path) => GroupOf(path) is "TIFF" or "PNG" or "RAW/HEIC";
 
     // Liest Datum und GPS aus TIFF oder PNG. Wirft bei unlesbaren Dateien.
     public static ImageMeta ReadNative(string path) =>
-        GroupOf(path) == "PNG" ? PngExif.Read(path) : TiffExif.ReadFile(path);
+        IsSidecar(path) ? RawFormats.Read(path) : GroupOf(path) == "PNG" ? PngExif.Read(path) : TiffExif.ReadFile(path);
 
     public static void WriteNative(string path, double lat, double lon, DateTime? date)
     {
-        if (GroupOf(path) == "PNG") PngExif.Edit(path, lat, lon, date);
+        if (IsSidecar(path)) XmpSidecar.Write(path, lat, lon, date);
+        else if (GroupOf(path) == "PNG") PngExif.Edit(path, lat, lon, date);
         else TiffExif.EditFile(path, lat, lon, date);
     }
 }
