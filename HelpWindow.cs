@@ -27,7 +27,7 @@ public class HelpWindow : Window
             "• Der letzte Quellordner wird beim nächsten Start wieder geladen.",
             "• „Alle anwählen“ / „Alle abwählen“ über der Fotoliste setzen oder entfernen den Haken bei allen angezeigten Fotos.",
             "• Neben „Standort auf Fotos anwenden“ steht „Datum nicht übernehmen (nur GPS)“: Es werden nur die GPS-Daten geschrieben, das Aufnahmedatum im Foto bleibt wie es ist.",
-            "• Der Pfeil ▾ neben dem Aufnahmedatum bietet das Standarddatum 01.01.2000 00:00:00 zur Auswahl (gilt für die gewählten Fotos), darunter die zuletzt benutzten Daten.",
+            "• Der Pfeil ▾ neben dem Aufnahmedatum bietet „Unbekanntes Datum 01.01.1900“ (für Fotos, deren Aufnahmedatum du nicht kennst) und das Standarddatum 01.01.2000 zur Auswahl (gilt für die gewählten Fotos), darunter die zuletzt benutzten Daten.",
             "• Doppelklick auf ein Foto in der Liste öffnet es groß in einem eigenen Fenster (90 % des Bildschirms). Zoom per Mausrad oder +/−, Verschieben per Ziehen oder Pfeiltasten, Doppelklick oder 0 = einpassen, 1 = 100 %, Esc schließt es.",
             "• „Wählen …“ bietet zwei Wege: „Ordner wählen“ (zeigt alle Bilder des Ordners) oder „Über ein Foto wählen“ (du wählst eine Bilddatei, es wird ihr Ordner geladen).",
             "• Das Häkchen „Unterordner einbeziehen“ listet auch alle Bilder in Unterordnern auf; der Unterordner steht dann in der Liste beim Foto. Der Zielordner „Getaggt“ wird dabei übersprungen.",

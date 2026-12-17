@@ -103,3 +103,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Optionen links in Gruppen; letzter Stand (Optionen, Formate, Fenster, Spaltenbreiten) bleibt beim Neustart erhalten (v1.11).
 
 - "Datum nicht uebernehmen (nur GPS)" am Anwenden-Button; Standarddatum 01.01.2000 im Datums-Aufklappmenue (v1.12).
+
+- Datumsmenue: "Unbekanntes Datum 01.01.1900" fuer Fotos ohne bekanntes Aufnahmedatum (v1.13).

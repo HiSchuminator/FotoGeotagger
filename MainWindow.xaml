@@ -138,7 +138,7 @@
                                  FontFamily="Consolas" TextAlignment="Center" LostFocus="TimeBox_LostFocus" KeyDown="TimeBox_KeyDown"
                                  ToolTip="Uhrzeit (HH:mm:ss)"/>
                         <Button DockPanel.Dock="Right" Content="▾" Padding="5,3" Margin="4,0,0,0" Click="DateHistory_Click"
-                                ToolTip="Standarddatum 01.01.2000 oder zuletzt benutzte Aufnahmedaten (die letzten 10) zur Auswahl"/>
+                                ToolTip="„Unbekanntes Datum“ 01.01.1900, Standarddatum 01.01.2000 oder zuletzt benutzte Aufnahmedaten (die letzten 10) zur Auswahl"/>
                         <DatePicker x:Name="DatePick" SelectedDateChanged="DatePick_Changed" VerticalContentAlignment="Center"/>
                     </DockPanel>
                 </StackPanel>
