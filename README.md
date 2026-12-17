@@ -101,3 +101,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Option "Aufnahmedatum im Foto nicht aendern (nur GPS schreiben)" sowie "Alle anwaehlen / Alle abwaehlen" (v1.10).
 
 - Optionen links in Gruppen; letzter Stand (Optionen, Formate, Fenster, Spaltenbreiten) bleibt beim Neustart erhalten (v1.11).
+
+- "Datum nicht uebernehmen (nur GPS)" am Anwenden-Button; Standarddatum 01.01.2000 im Datums-Aufklappmenue (v1.12).

@@ -1196,6 +1196,17 @@ public partial class MainWindow : Window
     private void DateHistory_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var std = new MenuItem { Header = "Standarddatum 01.01.2000  00:00:00" };
+        std.Click += (_, _) =>
+        {
+            _updatingDate = true;
+            DatePick.SelectedDate = new DateTime(2000, 1, 1);
+            TimeBox.Text = "00:00:00";
+            _updatingDate = false;
+            ApplyDateToSelected();
+        };
+        menu.Items.Add(std);
+        if (_settings.DateHistory.Count > 0) menu.Items.Add(new Separator());
         foreach (var d in _settings.DateHistory)
         {
             var value = d;
@@ -1210,8 +1221,6 @@ public partial class MainWindow : Window
             };
             menu.Items.Add(item);
         }
-        if (_settings.DateHistory.Count == 0)
-            menu.Items.Add(new MenuItem { Header = "Noch keine Daten benutzt", IsEnabled = false });
         menu.IsOpen = true;
     }
 

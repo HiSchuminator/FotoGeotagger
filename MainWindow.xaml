@@ -77,10 +77,6 @@
                         <TextBlock Text="Dabei nach Namensformat umbenennen" TextWrapping="Wrap"/>
                     </CheckBox>
                     <StackPanel Margin="0,10,0,6"><TextBlock Text="BEIM SCHREIBEN" Style="{StaticResource GroupHead}"/><Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/></StackPanel>
-                    <CheckBox x:Name="KeepDateBox" Margin="0,6,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
-                              ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn du oben ein anderes Datum eingestellt hast.">
-                        <TextBlock Text="Aufnahmedatum im Foto nicht ändern (nur GPS schreiben)" TextWrapping="Wrap"/>
-                    </CheckBox>
                     <CheckBox x:Name="PlaceTextBox" Margin="0,6,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
                               ToolTip="Schreibt Stadt, Bundesland und Land zusätzlich als Beschriftung und Stichwörter in JPG-Fotos (IPTC). So findest du die Fotos in Windows, Lightroom oder Google Fotos auch über den Ortsnamen.">
                         <TextBlock Text="Ortsnamen als Stichwörter ins Foto schreiben (JPG)" TextWrapping="Wrap"/>
@@ -142,7 +138,7 @@
                                  FontFamily="Consolas" TextAlignment="Center" LostFocus="TimeBox_LostFocus" KeyDown="TimeBox_KeyDown"
                                  ToolTip="Uhrzeit (HH:mm:ss)"/>
                         <Button DockPanel.Dock="Right" Content="▾" Padding="5,3" Margin="4,0,0,0" Click="DateHistory_Click"
-                                ToolTip="Zuletzt benutzte Aufnahmedaten (die letzten 10) zur Auswahl"/>
+                                ToolTip="Standarddatum 01.01.2000 oder zuletzt benutzte Aufnahmedaten (die letzten 10) zur Auswahl"/>
                         <DatePicker x:Name="DatePick" SelectedDateChanged="DatePick_Changed" VerticalContentAlignment="Center"/>
                     </DockPanel>
                 </StackPanel>
@@ -276,6 +272,11 @@
             <DockPanel>
                 <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Standort auf Fotos anwenden"
                         Background="#191919" Foreground="White" Margin="14,0,0,0" Click="Apply_Click"/>
+                <CheckBox x:Name="KeepDateBox" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="14,0,0,0"
+                          Checked="FileDate_Changed" Unchecked="FileDate_Changed"
+                          ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn oben ein anderes Datum eingestellt ist.">
+                    <TextBlock Text="Datum nicht übernehmen (nur GPS)"/>
+                </CheckBox>
                 <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Letzten Lauf rückgängig" Margin="14,0,0,0"
                         IsEnabled="False" Click="Undo_Click"
                         ToolTip="Die im letzten Lauf erstellten Fotos in den Papierkorb verschieben (Originale bleiben unverändert)"/>
