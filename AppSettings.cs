@@ -47,11 +47,13 @@ public class AppSettings
     public double? DetailHeight { get; set; }
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
+    public List<string>? VideoFormats { get; set; }
 
     // Datei-Änderungs- und Erstelldatum auf das Aufnahmedatum setzen
     public bool SetFileDate { get; set; }
     // Ansicht der Fotoliste: Breite der Vorschaubilder in Pixeln (stufenlos) und Listenansicht mit Dateinamen
     public int TileSize { get; set; } = 112;
+    public string ViewMode { get; set; } = "";
     public bool ListMode { get; set; } = true;
     // Gespeicherte Lieblingsorte
     public List<Favorite> Favorites { get; set; } = new();

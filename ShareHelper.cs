@@ -28,6 +28,13 @@ public static class ShareHelper
     {
         _tempDir ??= System.IO.Path.Combine(System.IO.Path.GetTempPath(), "FotoGeotagger_Teilen");
         Directory.CreateDirectory(_tempDir);
+        if (ImageFormats.IsSidecar(src))
+        {
+            // Videos, HEIC und RAW kann System.Drawing nicht lesen: Datei unverändert weitergeben.
+            string copy = System.IO.Path.Combine(_tempDir, System.IO.Path.GetFileName(src));
+            File.Copy(src, copy, true);
+            return copy;
+        }
         string dest = System.IO.Path.Combine(_tempDir, System.IO.Path.GetFileNameWithoutExtension(src) + ".jpg");
         int n = 1;
         while (File.Exists(dest)) dest = System.IO.Path.Combine(_tempDir, $"{System.IO.Path.GetFileNameWithoutExtension(src)}_{n++}.jpg");

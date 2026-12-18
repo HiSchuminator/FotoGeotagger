@@ -13,6 +13,12 @@ public static class RawFormats
     public static readonly string[] Extensions =
         { ".heic", ".heif", ".hif", ".dng", ".cr2", ".cr3", ".nef", ".nrw", ".arw", ".orf", ".rw2", ".raf", ".pef", ".srw" };
 
+    public static readonly string[] VideoExtensions =
+        { ".mp4", ".mov", ".m4v", ".avi", ".mkv", ".wmv", ".mts", ".m2ts", ".3gp", ".mpg", ".webm" };
+
+    public static bool IsVideo(string path) =>
+        VideoExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
+
     public static bool IsRawOrHeic(string path) =>
         Extensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
@@ -26,6 +32,7 @@ public static class RawFormats
 
     private static ImageMeta ReadEmbedded(string path)
     {
+        if (IsVideo(path)) return ReadVideo(path);
         try
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -63,9 +70,87 @@ public static class RawFormats
         catch { return new ImageMeta(null, null, null); }
     }
 
+    // ---- Video (MP4/MOV/M4V/3GP): "Medium erstellt" aus mvhd, Standort aus ©xyz bzw. ISO6709 ----
+    private static ImageMeta ReadVideo(string path)
+    {
+        try
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext is not (".mp4" or ".mov" or ".m4v" or ".3gp")) return new ImageMeta(null, null, null);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            long pos = 0;
+            var hdr = new byte[16];
+            while (pos + 8 <= fs.Length)
+            {
+                fs.Position = pos;
+                fs.ReadExactly(hdr, 0, 8);
+                long size = (hdr[0] << 24) | (hdr[1] << 16) | (hdr[2] << 8) | hdr[3];
+                string type = System.Text.Encoding.ASCII.GetString(hdr, 4, 4);
+                long head = 8;
+                if (size == 1) { fs.ReadExactly(hdr, 8, 8); size = 0; for (int i = 8; i < 16; i++) size = (size << 8) | hdr[i]; head = 16; }
+                else if (size == 0) size = fs.Length - pos;
+                if (size < head) break;
+                if (type == "moov" && size < 64L * 1024 * 1024)
+                {
+                    var buf = new byte[size - head];
+                    fs.Position = pos + head;
+                    fs.ReadExactly(buf, 0, buf.Length);
+                    return ParseMoov(buf);
+                }
+                pos += size;
+            }
+        }
+        catch { /* nicht lesbar: Dateidatum */ }
+        return new ImageMeta(null, null, null);
+    }
+
+    private static ImageMeta ParseMoov(byte[] b)
+    {
+        DateTime? date = null;
+        int mv = IndexOf(b, "mvhd");
+        if (mv >= 0 && mv + 4 + 12 < b.Length)
+        {
+            int o = mv + 4;
+            byte ver = b[o];
+            long secs;
+            if (ver == 1) { secs = 0; for (int i = 0; i < 8; i++) secs = (secs << 8) | b[o + 4 + i]; }
+            else secs = ((long)b[o + 4] << 24) | ((long)b[o + 5] << 16) | ((long)b[o + 6] << 8) | b[o + 7];
+            if (secs > 0)
+            {
+                var d = new DateTime(1904, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(secs).ToLocalTime();
+                if (d.Year >= 1990 && d < DateTime.Now.AddDays(2)) date = d;
+            }
+        }
+        double? lat = null, lon = null;
+        string text = System.Text.Encoding.Latin1.GetString(b);
+        var m = System.Text.RegularExpressions.Regex.Match(text,
+            @"(?:xyz|ISO6709)[^+\-]{0,40}([+-]\d{1,2}\.\d+)([+-]\d{1,3}\.\d+)", System.Text.RegularExpressions.RegexOptions.Singleline);
+        if (m.Success &&
+            double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var la) &&
+            double.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lo) &&
+            Math.Abs(la) <= 90 && Math.Abs(lo) <= 180 && !(la == 0 && lo == 0)) { lat = la; lon = lo; }
+        return new ImageMeta(date, lat, lon);
+    }
+
+    private static int IndexOf(byte[] b, string tag)
+    {
+        var t = System.Text.Encoding.ASCII.GetBytes(tag);
+        for (int i = 0; i + t.Length <= b.Length; i++)
+        {
+            bool ok = true;
+            for (int j = 0; j < t.Length && ok; j++) ok = b[i + j] == t[j];
+            if (ok) return i;
+        }
+        return -1;
+    }
+
     // ---- Vorschaubild: Windows-Codec (HEIF-/RAW-Erweiterung) oder in der Datei eingebettetes JPEG ----
     public static BitmapSource? LoadPreview(string path, int decodeWidth)
     {
+        // Windows-Shell wie im Explorer (Videos, HEIC/RAW mit Codec)
+        var shell = ShellThumb.Get(path, Math.Max(decodeWidth, 96));
+        if (shell != null) return shell;
+        if (IsVideo(path)) return null;
         try
         {
             var bmp = new BitmapImage();
@@ -88,6 +173,7 @@ public static class RawFormats
     {
         try
         {
+            if (new FileInfo(path).Length > 200L * 1024 * 1024) return null;
             byte[] data = File.ReadAllBytes(path);
             var starts = new List<int>();
             for (int i = 0; i + 3 < data.Length && starts.Count < 24; i++)

@@ -451,6 +451,7 @@ public partial class MainWindow : Window
             _enabledFormats = new HashSet<string>(_settings.Formats.Where(f => ImageFormats.Names.Contains(f)));
             // Alter Stand "alle drei Formate": neues Format RAW/HEIC mit einschalten
             if (_enabledFormats.Contains("JPG") && _enabledFormats.Contains("TIFF") && _enabledFormats.Contains("PNG")) _enabledFormats.Add("RAW/HEIC");
+            if (_enabledFormats.Contains("RAW/HEIC") && !_enabledFormats.Contains("Video") && _settings.VideoFormats == null) _enabledFormats.Add("Video");
         }
         SyncFormatBoxes();
         _subInit = true;
@@ -470,6 +471,7 @@ public partial class MainWindow : Window
         FmtTiff.IsChecked = _enabledFormats.Contains("TIFF");
         FmtPng.IsChecked = _enabledFormats.Contains("PNG");
         FmtRaw.IsChecked = _enabledFormats.Contains("RAW/HEIC");
+        FmtVideo.IsChecked = _enabledFormats.Contains("Video");
         FmtAll.IsChecked = _enabledFormats.Count == ImageFormats.Names.Length;
         _updatingFmt = false;
     }
@@ -483,7 +485,7 @@ public partial class MainWindow : Window
         p.DateTaken.Year <= 2000 || (!p.HasExifDate && !p.DateEdited);
 
     private bool IsVisible(PhotoItem p) =>
-        ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g) && (!_noGpsOnly || (!p.HasGps && !p.Done))
+        ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g) && (g != "Video" || VideoExtEnabled(p.Path)) && (!_noGpsOnly || (!p.HasGps && !p.Done))
         && (!_unknownDateOnly || IsUnknownDate(p));
 
     private void UnknownDate_Click(object sender, RoutedEventArgs e)
@@ -757,6 +759,41 @@ public partial class MainWindow : Window
 
     private IEnumerable<PhotoItem> Visible => _photos.Where(IsVisible);
 
+    // ---------- Videoformate ----------
+
+    private static readonly (string Label, string[] Exts)[] VideoGroups =
+    {
+        ("MP4 / M4V", new[] { ".mp4", ".m4v" }), ("MOV (QuickTime, iPhone)", new[] { ".mov" }), ("AVI", new[] { ".avi" }),
+        ("MKV", new[] { ".mkv" }), ("WMV", new[] { ".wmv" }), ("MTS / M2TS (AVCHD)", new[] { ".mts", ".m2ts" }),
+        ("3GP", new[] { ".3gp" }), ("MPG", new[] { ".mpg" }), ("WebM", new[] { ".webm" })
+    };
+
+    private HashSet<string>? _videoExts;
+    private HashSet<string> VideoExts => _videoExts ??= new HashSet<string>(
+        _settings.VideoFormats ?? VideoGroups.SelectMany(g => g.Exts), StringComparer.OrdinalIgnoreCase);
+
+    private bool VideoExtEnabled(string path) => VideoExts.Contains(Path.GetExtension(path));
+
+    private void VideoFormats_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = VideoFormatsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var (label, exts) in VideoGroups)
+        {
+            var ex = exts;
+            var item = new MenuItem { Header = label, IsCheckable = true, IsChecked = ex.All(VideoExts.Contains), StaysOpenOnClick = true };
+            item.Click += (_, _) =>
+            {
+                foreach (var x in ex) { if (item.IsChecked) VideoExts.Add(x); else VideoExts.Remove(x); }
+                _settings.VideoFormats = VideoExts.ToList();
+                if (VideoExts.Count > 0) _enabledFormats.Add("Video");
+                SyncFormatBoxes();
+                FormatsChanged();
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
     private void FormatsChanged()
     {
         _settings.Formats = _enabledFormats.ToList();
@@ -790,6 +827,7 @@ public partial class MainWindow : Window
         if (FmtTiff.IsChecked == true) _enabledFormats.Add("TIFF");
         if (FmtPng.IsChecked == true) _enabledFormats.Add("PNG");
         if (FmtRaw.IsChecked == true) _enabledFormats.Add("RAW/HEIC");
+        if (FmtVideo.IsChecked == true) _enabledFormats.Add("Video");
         SyncFormatBoxes();
         FormatsChanged();
     }
@@ -825,7 +863,7 @@ public partial class MainWindow : Window
         var dlg = new OpenFileDialog
         {
             Title = "Ein Foto im Quellordner wählen – der Ordner wird übernommen",
-            Filter = "Fotos (JPG, TIFF, PNG, HEIC, RAW)|*.jpg;*.jpeg;*.tif;*.tiff;*.png;*.heic;*.heif;*.hif;*.dng;*.cr2;*.cr3;*.nef;*.nrw;*.arw;*.orf;*.rw2;*.raf;*.pef;*.srw|Alle Dateien (*.*)|*.*",
+            Filter = "Fotos und Videos|*.mp4;*.mov;*.m4v;*.avi;*.mkv;*.wmv;*.mts;*.m2ts;*.3gp;*.mpg;*.webm;*.jpg;*.jpeg;*.tif;*.tiff;*.png;*.heic;*.heif;*.hif;*.dng;*.cr2;*.cr3;*.nef;*.nrw;*.arw;*.orf;*.rw2;*.raf;*.pef;*.srw|Alle Dateien (*.*)|*.*",
             CheckFileExists = true
         };
         string start = NormalizePath(SourceBox.Text);
@@ -983,7 +1021,7 @@ public partial class MainWindow : Window
         Progress.Value = 0;
         UpdateCount();
         StatusText.Text = _photos.Count == 0
-            ? (subs ? "Im Ordner und seinen Unterordnern wurden keine Fotos (JPG, TIFF, PNG, HEIC, RAW) gefunden." : "Im Ordner wurden keine Fotos (JPG, TIFF, PNG, HEIC, RAW) gefunden.")
+            ? (subs ? "Im Ordner und seinen Unterordnern wurden keine Fotos oder Videos gefunden." : "Im Ordner wurden keine Fotos oder Videos gefunden.")
             : "Fotos markieren und einen Punkt auf der Karte setzen.";
         UpdateExample();
         RefreshSourcePins();
@@ -992,6 +1030,15 @@ public partial class MainWindow : Window
     // Taggt zuerst eine lokale Arbeitskopie (schnell, auch wenn Quelle/Ziel ein NAS ist) und kopiert sie dann ans Ziel.
     private static void TagViaLocalTemp(string source, string dest, PlanItem item, PlaceText? place, bool overwriteDest)
     {
+        if (ImageFormats.GroupOf(source) == "Video")
+        {
+            // Videos sind groß und bleiben unverändert: direkt ans Ziel kopieren, Standort in die .xmp daneben schreiben.
+            File.Copy(source, dest, overwriteDest);
+            if (File.Exists(XmpSidecar.PathFor(source)) && !string.Equals(XmpSidecar.PathFor(source), XmpSidecar.PathFor(dest), StringComparison.OrdinalIgnoreCase))
+                File.Copy(XmpSidecar.PathFor(source), XmpSidecar.PathFor(dest), true);
+            ExifHelper.WriteGps(dest, item.Lat, item.Lon, item.WritesDate ? item.Date : null, place);
+            return;
+        }
         string local = Path.Combine(Path.GetTempPath(), "~geotag_" + Guid.NewGuid().ToString("N") + Path.GetExtension(dest));
         try
         {
@@ -1210,6 +1257,12 @@ public partial class MainWindow : Window
         if (e.OriginalSource is not DependencyObject d || IsInside<System.Windows.Controls.Primitives.ButtonBase>(d)
             || IsInside<System.Windows.Controls.Primitives.ScrollBar>(d) || !IsInside<ListBoxItem>(d)) return;
         if (PhotoList.SelectedItem is not PhotoItem photo) return;
+        if (ImageFormats.GroupOf(photo.Path) == "Video")
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(photo.Path) { UseShellExecute = true }); }
+            catch (Exception ex) { StatusText.Text = "Video konnte nicht geöffnet werden: " + ex.Message; }
+            return;
+        }
         var img = LoadImage(photo.Path, 3000) ?? photo.Thumb;
         if (img == null) return;
         var list = Visible.ToList();
@@ -1761,7 +1814,7 @@ public partial class MainWindow : Window
                 {
                     var res = new Dictionary<int, string>();
                     var seen = new Dictionary<string, int>();
-                    foreach (var grp in snapshot.Select((p, i) => (p, i)).GroupBy(x => { try { return new FileInfo(x.p.Photo.Path).Length; } catch { return -1L; } }).Where(g => g.Key >= 0 && g.Count() > 1))
+                    foreach (var grp in snapshot.Select((p, i) => (p, i)).GroupBy(x => { try { var l = new FileInfo(x.p.Photo.Path).Length; return l > 300L * 1024 * 1024 ? -1L : l; } catch { return -1L; } }).Where(g => g.Key >= 0 && g.Count() > 1))
                         foreach (var (p, i) in grp)
                         {
                             string h;
@@ -1853,6 +1906,12 @@ public partial class MainWindow : Window
                 {
                     await Task.Run(() =>
                     {
+                        if (overwrite && ImageFormats.IsSidecar(photo.Path) && string.Equals(item.Dest, photo.Path, StringComparison.OrdinalIgnoreCase))
+                        {
+                            // HEIC/RAW/Video bleiben unberührt: nur die Begleitdatei (.xmp) anlegen bzw. ergänzen.
+                            ExifHelper.WriteGps(photo.Path, item.Lat, item.Lon, item.WritesDate ? item.Date : null, PlaceFor(item));
+                            return;
+                        }
                         if (overwrite)
                         {
                             // Erst eine Arbeitskopie taggen, das Original wird erst danach ersetzt. Bei Fehlern bleibt es unberührt.
@@ -1953,64 +2012,90 @@ public partial class MainWindow : Window
         ApplyButton.IsEnabled = true;
     }
 
-    // ---------- Größe der Fotoliste ----------
+    // ---------- Ansicht der Fotoliste (wie im Windows-Explorer) ----------
 
-    private bool _sizeSync;
-
-    private void ListMode_Click(object sender, RoutedEventArgs e)
+    private static readonly (string Key, string Name)[] ViewModes =
     {
-        _settings.ListMode = !_settings.ListMode;
+        ("XL", "Extra große Symbole"), ("L", "Große Symbole"), ("M", "Mittelgroße Symbole"), ("S", "Kleine Symbole"),
+        ("Liste", "Liste"), ("Details", "Details"), ("Kacheln", "Kacheln"), ("Inhalt", "Inhalt")
+    };
+    private static readonly string[] SizeModes = { "XL", "L", "M", "S" };
+
+    private string CurrentView
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(_settings.ViewMode) && ViewModes.Any(v => v.Key == _settings.ViewMode)) return _settings.ViewMode;
+            // Einstellungen aus älteren Versionen übernehmen
+            if (_settings.ListMode) return "Details";
+            int t = _settings.TileSize;
+            return t >= 200 ? "XL" : t >= 136 ? "L" : t >= 80 ? "M" : "S";
+        }
+    }
+
+    private void SetView(string key)
+    {
+        _settings.ViewMode = key;
         _settings.Save();
         ApplyView();
     }
 
-    private void SizeSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void ViewButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_sizeSync || PhotoList == null || SizeLabel == null || ListModeButton == null) return;
-        _settings.TileSize = (int)Math.Round(e.NewValue);
-        _settings.Save();
-        ApplyView();
+        var menu = new ContextMenu { PlacementTarget = ViewButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        string cur = CurrentView;
+        for (int i = 0; i < ViewModes.Length; i++)
+        {
+            var (key, name) = ViewModes[i];
+            var item = new MenuItem { Header = name, IsChecked = key == cur };
+            string k = key;
+            item.Click += (_, _) => SetView(k);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
     }
 
-    // Strg + Mausrad über der Fotoliste: Vorschaubilder stufenlos größer (Rad nach oben) oder kleiner (Rad nach unten).
+    // Strg + Mausrad über der Fotoliste: durch die Symbolgrößen schalten.
     private void PhotoList_MouseWheel(object sender, MouseWheelEventArgs e)
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 || e.Delta == 0) return;
         e.Handled = true;
-        double s = _settings.TileSize;
-        double next = e.Delta > 0 ? s * 1.12 : s / 1.12;
-        next = e.Delta > 0 ? Math.Max(next, s + 4) : Math.Min(next, s - 4);
-        SizeSlider.Value = Math.Clamp(Math.Round(next), SizeSlider.Minimum, SizeSlider.Maximum); // löst ValueChanged aus
+        int idx = Array.IndexOf(SizeModes, CurrentView);
+        if (idx < 0) idx = 2;
+        idx = Math.Clamp(idx + (e.Delta > 0 ? -1 : 1), 0, SizeModes.Length - 1);
+        SetView(SizeModes[idx]);
         if (PhotoList.SelectedItem != null) PhotoList.ScrollIntoView(PhotoList.SelectedItem);
     }
 
-    // Bezeichnungen wie im Windows-Explorer
-    private static string ExplorerName(int s) =>
-        s >= 224 ? "Sehr große Symbole" : s >= 144 ? "Große Symbole" : s >= 80 ? "Mittlere Symbole" : "Kleine Symbole";
-
     private void ApplyView()
     {
-        int size = Math.Clamp(_settings.TileSize, 32, 256);
-        bool list = _settings.ListMode;
+        string view = CurrentView;
+        ViewButton.Content = ViewModes.First(v => v.Key == view).Name + " ▾";
 
-        if ((int)Math.Round(SizeSlider.Value) != size)
+        bool tiles = SizeModes.Contains(view);
+        int size = view switch { "XL" => 256, "L" => 160, "M" => 112, "S" => 48, _ => 0 };
+        double itemWidth = 0;
+
+        if (tiles) PhotoList.ItemTemplate = BuildTileTemplate(size);
+        else
         {
-            _sizeSync = true;
-            SizeSlider.Value = size;
-            _sizeSync = false;
+            switch (view)
+            {
+                case "Liste": PhotoList.ItemTemplate = BuildRowTemplate(26, false, false, false); itemWidth = 230; break;
+                case "Kacheln": PhotoList.ItemTemplate = BuildRowTemplate(64, true, false, false); itemWidth = 270; break;
+                case "Inhalt": PhotoList.ItemTemplate = BuildRowTemplate(72, true, true, true); break;
+                default: PhotoList.ItemTemplate = BuildRowTemplate(36, false, true, false); break; // Details
+            }
         }
-        SizeLabel.Text = ExplorerName(size) + " · " + size + " px";
-
-        PhotoList.ItemTemplate = list ? BuildListTemplate(size) : BuildTileTemplate(size);
-        PhotoList.ItemsPanel = (ItemsPanelTemplate)FindResource(list ? "PanelStack" : "PanelWrap");
+        bool wrap = tiles || itemWidth > 0;
+        PhotoList.ItemsPanel = (ItemsPanelTemplate)FindResource(wrap ? "PanelWrap" : "PanelStack");
         var style = new Style(typeof(ListBoxItem));
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
-        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(list ? 4 : size >= 96 ? 3 : 2)));
-        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(list ? 0 : 1)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(tiles ? (size >= 96 ? 3 : 2) : 4)));
+        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(tiles ? 1 : 0)));
+        if (itemWidth > 0) style.Setters.Add(new Setter(FrameworkElement.WidthProperty, itemWidth));
         PhotoList.ItemContainerStyle = style;
-
-        ListModeButton.Background = list ? new SolidColorBrush(Color.FromRgb(0xDC, 0xE9, 0xF7)) : Brushes.White;
-        ListModeButton.BorderBrush = list ? (Brush)FindResource("Accent") : new SolidColorBrush(Color.FromRgb(0xCF, 0xD4, 0xDA));
+        ScrollViewer.SetHorizontalScrollBarVisibility(PhotoList, ScrollBarVisibility.Disabled);
     }
 
     private FrameworkElementFactory CheckFactory(int size)
@@ -2065,13 +2150,13 @@ public partial class MainWindow : Window
         return new DataTemplate { VisualTree = panel };
     }
 
-    // Liste: Haken, Vorschaubild, Dateiname und Status
-    private DataTemplate BuildListTemplate(int size)
+    // Zeilenansichten (Liste, Details, Kacheln, Inhalt): Haken, Vorschaubild, Dateiname und je nach Ansicht Datum, Status, Ordner.
+    private DataTemplate BuildRowTemplate(int thumb, bool stacked, bool columns, bool dateUnderName)
     {
         var dock = new FrameworkElementFactory(typeof(DockPanel));
         dock.SetValue(DockPanel.LastChildFillProperty, true);
 
-        var cb = CheckFactory(size);
+        var cb = CheckFactory(thumb >= 56 ? 100 : 40);
         cb.SetValue(DockPanel.DockProperty, Dock.Left);
         cb.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         cb.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 8, 0));
@@ -2079,8 +2164,8 @@ public partial class MainWindow : Window
 
         var border = new FrameworkElementFactory(typeof(Border));
         border.SetValue(DockPanel.DockProperty, Dock.Left);
-        border.SetValue(FrameworkElement.WidthProperty, (double)size);
-        border.SetValue(FrameworkElement.HeightProperty, size * 0.75);
+        border.SetValue(FrameworkElement.WidthProperty, thumb * 1.33);
+        border.SetValue(FrameworkElement.HeightProperty, (double)thumb);
         border.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEE)));
         border.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 10, 0));
         var img = new FrameworkElementFactory(typeof(Image));
@@ -2089,28 +2174,48 @@ public partial class MainWindow : Window
         border.AppendChild(img);
         dock.AppendChild(border);
 
+        FrameworkElementFactory Text(string path, double size = 12, Brush? fg = null, string? fmt = null)
+        {
+            var t = new FrameworkElementFactory(typeof(TextBlock));
+            t.SetBinding(TextBlock.TextProperty, fmt == null ? new Binding(path) : new Binding(path) { StringFormat = fmt });
+            t.SetValue(TextBlock.FontSizeProperty, size);
+            t.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            if (fg != null) t.SetValue(TextBlock.ForegroundProperty, fg);
+            t.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            return t;
+        }
+
+        if (columns && !stacked)
+        {
+            // Details: Spalten Name | Aufnahmedatum | Status
+            var status = Text("Status", 12); status.SetBinding(TextBlock.ForegroundProperty, new Binding("StatusBrush"));
+            status.SetValue(DockPanel.DockProperty, Dock.Right); status.SetValue(FrameworkElement.WidthProperty, 160.0);
+            dock.AppendChild(status);
+            var date = Text("DateTaken", 12, Brushes.DimGray, "dd.MM.yyyy HH:mm");
+            date.SetValue(DockPanel.DockProperty, Dock.Right); date.SetValue(FrameworkElement.WidthProperty, 125.0);
+            dock.AppendChild(date);
+            dock.AppendChild(Text("RelPath"));
+            return new DataTemplate { VisualTree = dock };
+        }
+
         var stack = new FrameworkElementFactory(typeof(StackPanel));
         stack.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        var name = new FrameworkElementFactory(typeof(TextBlock));
-        name.SetBinding(TextBlock.TextProperty, new Binding("Name"));
-        name.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
-        stack.AppendChild(name);
-        var folderText = new FrameworkElementFactory(typeof(TextBlock));
-        folderText.SetBinding(TextBlock.TextProperty, new Binding("RelFolder"));
-        folderText.SetBinding(UIElement.VisibilityProperty, new Binding("HasRelFolder") { Converter = new BooleanToVisibilityConverter() });
-        folderText.SetValue(TextBlock.FontSizeProperty, 11.0);
-        folderText.SetValue(TextBlock.ForegroundProperty, Brushes.DimGray);
-        folderText.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
-        stack.AppendChild(folderText);
-        var status = new FrameworkElementFactory(typeof(TextBlock));
-        status.SetBinding(TextBlock.TextProperty, new Binding("Status"));
-        status.SetBinding(TextBlock.ForegroundProperty, new Binding("StatusBrush"));
-        status.SetValue(TextBlock.FontSizeProperty, 11.0);
-        stack.AppendChild(status);
-        dock.AppendChild(stack);
+        stack.AppendChild(Text("Name"));
+        if (!stacked && !columns) { dock.AppendChild(stack); return new DataTemplate { VisualTree = dock }; } // Liste: nur Name
 
+        stack.AppendChild(Text("DateTaken", 11, Brushes.DimGray, "dd.MM.yyyy HH:mm"));
+        if (dateUnderName)
+        {
+            var folderText = Text("RelFolder", 11, Brushes.DimGray);
+            folderText.SetBinding(UIElement.VisibilityProperty, new Binding("HasRelFolder") { Converter = new BooleanToVisibilityConverter() });
+            stack.AppendChild(folderText);
+        }
+        var st = Text("Status", 11); st.SetBinding(TextBlock.ForegroundProperty, new Binding("StatusBrush"));
+        stack.AppendChild(st);
+        dock.AppendChild(stack);
         return new DataTemplate { VisualTree = dock };
     }
+
     private void Rename_Click(object sender, RoutedEventArgs e) => UpdateExample();
 
     private void FileDate_Changed(object sender, RoutedEventArgs e)

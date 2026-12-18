@@ -9,7 +9,7 @@ public record ImageMeta(DateTime? Date, double? Lat, double? Lon);
 // Unterstützte Dateiformate und ihre Zuordnung zu den Haken in der Oberfläche.
 public static class ImageFormats
 {
-    public static readonly string[] Names = { "JPG", "TIFF", "PNG", "RAW/HEIC" };
+    public static readonly string[] Names = { "JPG", "TIFF", "PNG", "RAW/HEIC", "Video" };
 
     public static string? GroupOf(string path)
     {
@@ -19,15 +19,16 @@ public static class ImageFormats
             case ".tif": case ".tiff": return "TIFF";
             case ".png": return "PNG";
         }
+        if (RawFormats.IsVideo(path)) return "Video";
         return RawFormats.IsRawOrHeic(path) ? "RAW/HEIC" : null;
     }
 
     // HEIC/RAW bleiben unverändert; Standort und Datum stehen in einer XMP-Begleitdatei.
-    public static bool IsSidecar(string path) => GroupOf(path) == "RAW/HEIC";
+    public static bool IsSidecar(string path) => GroupOf(path) is "RAW/HEIC" or "Video";
 
     public static bool IsSupported(string path) => GroupOf(path) != null;
 
-    public static bool IsNative(string path) => GroupOf(path) is "TIFF" or "PNG" or "RAW/HEIC";
+    public static bool IsNative(string path) => GroupOf(path) is "TIFF" or "PNG" or "RAW/HEIC" or "Video";
 
     // Liest Datum und GPS aus TIFF oder PNG. Wirft bei unlesbaren Dateien.
     public static ImageMeta ReadNative(string path) =>

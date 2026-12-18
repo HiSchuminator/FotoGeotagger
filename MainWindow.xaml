@@ -174,6 +174,10 @@
                         <ToggleButton x:Name="FmtPng" Style="{StaticResource Chip}" Content="PNG" Click="Fmt_Click"/>
                         <ToggleButton x:Name="FmtRaw" Style="{StaticResource Chip}" Content="HEIC/RAW" Click="Fmt_Click"
                                       ToolTip="HEIC und Kamera-RAW (DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF …). Diese Dateien bleiben unverändert, der Standort kommt in eine XMP-Begleitdatei."/>
+                        <ToggleButton x:Name="FmtVideo" Style="{StaticResource Chip}" Content="Video" Click="Fmt_Click"
+                                      ToolTip="Videos (MP4, MOV, AVI, MKV …) mit auflisten. Sie werden unverändert kopiert und sortiert; der Standort steht in einer XMP-Begleitdatei."/>
+                        <Button x:Name="VideoFormatsButton" Content="▾" Padding="6,1" Margin="-4,0,10,4" Click="VideoFormats_Click" Background="Transparent" BorderThickness="0"
+                                ToolTip="Videoformate auswählen"/>
                         <ToggleButton x:Name="NoGpsOnlyBox" Style="{StaticResource Chip}" Content="nur ohne GPS" Checked="NoGpsOnly_Click" Unchecked="NoGpsOnly_Click"
                                       ToolTip="Blendet alle Fotos aus, die bereits einen Standort haben"/>
                         <ToggleButton x:Name="UnknownDateBox" Style="{StaticResource Chip}" Content="Datum unbekannt" Checked="UnknownDate_Click" Unchecked="UnknownDate_Click"
@@ -232,13 +236,8 @@
                     </WrapPanel>
 
                     <DockPanel Grid.Row="2" Margin="0,0,0,6">
-                        <Button DockPanel.Dock="Right" x:Name="ListModeButton" Content="Liste" Padding="9,2" Margin="8,0,0,0" Click="ListMode_Click"
-                                ToolTip="Umschalten zwischen Kacheln (nur Vorschaubilder) und Liste (mit Dateiname und Status)"/>
-                        <TextBlock DockPanel.Dock="Right" x:Name="SizeLabel" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
-                                   Margin="8,0,0,0" MinWidth="110" FontSize="11"/>
-                        <Slider DockPanel.Dock="Right" x:Name="SizeSlider" Width="150" Minimum="32" Maximum="256" Value="112" SmallChange="8" LargeChange="32" VerticalAlignment="Center"
-                                ValueChanged="SizeSlider_Changed"
-                                ToolTip="Größe der Vorschaubilder. Schneller geht es mit Strg + Mausrad über der Fotoliste."/>
+                        <Button DockPanel.Dock="Right" x:Name="ViewButton" Content="Anzeigen ▾" Padding="12,3" Margin="8,0,0,0" Click="ViewButton_Click"
+                                ToolTip="Ansicht der Fotoliste wie im Windows-Explorer: Symbolgrößen, Liste, Details, Kacheln, Inhalt (auch Strg + Mausrad)"/>
                         <TextBlock x:Name="CountText" Text="Fotos (0)" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                     </DockPanel>
 
@@ -270,7 +269,7 @@
 
                 </ListBox>
 
-                    <!-- Foto-Detail: Vorschau und Aufnahmedatum des gewählten Fotos -->
+                    <!-- Foto-Detail: Vorschau des gewählten Fotos (Doppelklick öffnet es groß) -->
                     <GridSplitter Grid.Row="4" Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
                                   ToolTip="Ziehen, um die Vorschau größer oder kleiner zu machen"/>
                     <Border Grid.Row="5" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
@@ -279,7 +278,7 @@
                                 <ColumnDefinition Width="260"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                <Border x:Name="PreviewBox" Grid.Column="0" Margin="0,0,10,0" Background="#EEEEEE"
+                <Border x:Name="PreviewBox" Grid.Column="0" Grid.ColumnSpan="2" Margin="0" Background="#EEEEEE"
                         BorderBrush="{StaticResource Line}" BorderThickness="1" ClipToBounds="True"
                         MouseWheel="PreviewBox_MouseWheel" MouseLeftButtonDown="PreviewBox_MouseDown"
                         MouseLeftButtonUp="PreviewBox_MouseUp" MouseMove="PreviewBox_MouseMove"
@@ -292,21 +291,6 @@
                 </Border>
 
 
-                            <StackPanel Grid.Column="1" VerticalAlignment="Top">
-                                <TextBlock Text="Aufnahmedatum des gewählten Fotos" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="Auf markierte" Margin="6,0,0,0" Click="DateToChecked_Click"
-                                            ToolTip="Datum und Uhrzeit auf alle markierten Fotos übertragen"/>
-                                    <TextBox DockPanel.Dock="Right" x:Name="TimeBox" Width="70" Margin="4,0,0,0" Text="12:00:00"
-                                             FontFamily="Consolas" TextAlignment="Center" LostFocus="TimeBox_LostFocus" KeyDown="TimeBox_KeyDown"
-                                             ToolTip="Uhrzeit (HH:mm:ss)"/>
-                                    <Button DockPanel.Dock="Right" Content="▾" Padding="5,3" Margin="4,0,0,0" Click="DateHistory_Click"
-                                            ToolTip="„Unbekanntes Datum“ 01.01.1900, Standarddatum 01.01.2000 oder zuletzt benutzte Aufnahmedaten (die letzten 10) zur Auswahl"/>
-                                    <DatePicker x:Name="DatePick" SelectedDateChanged="DatePick_Changed" VerticalContentAlignment="Center"/>
-                                </DockPanel>
-                                <TextBlock Text="Doppelklick auf ein Foto öffnet es groß (Zoom, Verschieben, Bild auf/ab)." Foreground="{StaticResource Muted}"
-                                           FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                            </StackPanel>
                         </Grid>
                     </Border>
                 </Grid>
@@ -347,27 +331,46 @@
                 </DockPanel>
                 <wv2:WebView2 Grid.Row="2" x:Name="Map"/>
                 <!-- Gewählter Ort (unter der Karte, nicht darüber: WebView2 überdeckt alles darüber) -->
-                <Border Grid.Row="3" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,8">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="Bundesland" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,2"/>
-                            <ComboBox x:Name="StateBox" TextBoxBase.TextChanged="Naming_Changed"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Ort" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,2"/>
-                            <ComboBox x:Name="PlaceBox" TextBoxBase.TextChanged="Naming_Changed"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="3" Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Gewählter Punkt" FontSize="11" Foreground="{StaticResource Muted}"/>
-                            <TextBlock x:Name="CoordText" Text="noch keiner gesetzt" FontFamily="Consolas"/>
-                        </StackPanel>
-                    </Grid>
+                <Border Grid.Row="3" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,8,12,10">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Bundesland" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,2"/>
+                                <ComboBox x:Name="StateBox" TextBoxBase.TextChanged="Naming_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Ort" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,2"/>
+                                <ComboBox x:Name="PlaceBox" TextBoxBase.TextChanged="Naming_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Gewählter Punkt" FontSize="11" Foreground="{StaticResource Muted}"/>
+                                <TextBlock x:Name="CoordText" Text="noch keiner gesetzt" FontFamily="Consolas"/>
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="#ECEFF2" Margin="0,10,0,8"/>
+                        <TextBlock Text="Aufnahmedatum des gewählten Fotos – gilt zusammen mit dem Ort für alle markierten Fotos" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,4"/>
+                        <WrapPanel VerticalAlignment="Center">
+                            <DatePicker x:Name="DatePick" Width="150" SelectedDateChanged="DatePick_Changed" VerticalContentAlignment="Center" Margin="0,0,4,4"/>
+                            <Button Content="▾" Padding="6,5" Margin="0,0,6,4" Click="DateHistory_Click"
+                                    ToolTip="„Unbekanntes Datum“ 01.01.1900, Standarddatum 01.01.2000 oder zuletzt benutzte Aufnahmedaten (die letzten 10) zur Auswahl"/>
+                            <TextBox x:Name="TimeBox" Width="78" Margin="0,0,6,4" Text="12:00:00"
+                                     FontFamily="Consolas" TextAlignment="Center" LostFocus="TimeBox_LostFocus" KeyDown="TimeBox_KeyDown"
+                                     ToolTip="Uhrzeit (HH:mm:ss)"/>
+                            <Button Content="Auf markierte" Margin="0,0,16,4" Click="DateToChecked_Click"
+                                    ToolTip="Datum und Uhrzeit auf alle markierten Fotos übertragen"/>
+                            <CheckBox x:Name="KeepDateBox" VerticalAlignment="Center" Margin="0,0,0,4"
+                                      Checked="FileDate_Changed" Unchecked="FileDate_Changed"
+                                      ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn hier ein anderes Datum eingestellt ist.">
+                                <TextBlock Text="Datum nicht übernehmen (nur GPS)"/>
+                            </CheckBox>
+                        </WrapPanel>
+                    </StackPanel>
                 </Border>
             </Grid>
         </Grid>
@@ -394,11 +397,6 @@
                                    Foreground="{StaticResource Muted}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <CheckBox x:Name="KeepDateBox" VerticalAlignment="Center" Margin="0,0,18,0"
-                                  Checked="FileDate_Changed" Unchecked="FileDate_Changed"
-                                  ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn oben ein anderes Datum eingestellt ist.">
-                            <TextBlock Text="Datum nicht übernehmen (nur GPS)"/>
-                        </CheckBox>
                         <Button x:Name="UndoButton" Content="↶  Rückgängig" Padding="14,10" Margin="0,0,10,0"
                                 IsEnabled="False" Click="Undo_Click"
                                 ToolTip="Letzten Lauf rückgängig machen: Die erstellten Fotos wandern in den Papierkorb, die Originale bleiben unverändert"/>

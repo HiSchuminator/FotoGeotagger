@@ -117,3 +117,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Ordnerstruktur im Zielordner (z. B. YYYY/MM, Bundesland/Ort), Platzhalter Original und Unterordner, exakte Duplikate in der Auswahl erkennen, Dateidatum-Fallback = aelteres von Erstell-/Aenderungsdatum (v1.18).
 
 - Dateinamen-Vorschlaege mit Original-Dateiname im Aufklappmenue (v1.19).
+
+- Explorer-Ansichten (Symbole, Liste, Details, Kacheln, Inhalt), Videoformate, Ort und Datum in einer Karte unter der Map (v1.20).
