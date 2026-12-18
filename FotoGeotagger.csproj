@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FotoGeotagger</AssemblyName>
     <RootNamespace>FotoGeotagger</RootNamespace>
-    <Version>1.29</Version>
+    <Version>1.30</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
@@ -16,6 +16,7 @@
   <ItemGroup>
     <Resource Include="app.ico" />
     <Resource Include="Images\*.png" />
+    <SplashScreen Include="splash.png" />
   </ItemGroup>
 
   <ItemGroup>
