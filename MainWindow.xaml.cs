@@ -473,6 +473,7 @@ public partial class MainWindow : Window
         FmtPng.IsChecked = _enabledFormats.Contains("PNG");
         FmtRaw.IsChecked = _enabledFormats.Contains("RAW/HEIC");
         FmtVideo.IsChecked = _enabledFormats.Contains("Video");
+        FmtPhotos.IsChecked = PhotoGroups.Any(g => _enabledFormats.Contains(g.Key));
         FmtAll.IsChecked = _enabledFormats.Count == ImageFormats.Names.Length;
         _updatingFmt = false;
     }
@@ -855,6 +856,38 @@ public partial class MainWindow : Window
         FormatsChanged();
     }
 
+    private static readonly (string Key, string Label)[] PhotoGroups =
+    {
+        ("JPG", "JPG"), ("TIFF", "TIFF"), ("PNG", "PNG"), ("RAW/HEIC", "HEIC / RAW (DNG, CR2, NEF, ARW …)")
+    };
+
+    private void FmtPhotos_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updatingFmt) return;
+        bool on = FmtPhotos.IsChecked == true;
+        foreach (var g in PhotoGroups) { if (on) _enabledFormats.Add(g.Key); else _enabledFormats.Remove(g.Key); }
+        SyncFormatBoxes();
+        FormatsChanged();
+    }
+
+    private void PhotoFormats_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = PhotoFormatsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var (key, label) in PhotoGroups)
+        {
+            var k = key;
+            var item = new MenuItem { Header = label, IsCheckable = true, IsChecked = _enabledFormats.Contains(k), StaysOpenOnClick = true };
+            item.Click += (_, _) =>
+            {
+                if (item.IsChecked) _enabledFormats.Add(k); else _enabledFormats.Remove(k);
+                SyncFormatBoxes();
+                FormatsChanged();
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
     private void Fmt_Click(object sender, RoutedEventArgs e)
     {
         if (_updatingFmt) return;
@@ -1151,8 +1184,37 @@ public partial class MainWindow : Window
         }
     }
 
+    // Durch eine Mehrfachauswahl automatisch gesetzte Haken (werden mit der Auswahl wieder entfernt, von Hand gesetzte bleiben).
+    private readonly HashSet<PhotoItem> _autoChecked = new();
+
+    private bool _syncingChecks;
+
+    private void SyncChecksWithSelection(SelectionChangedEventArgs e)
+    {
+        _syncingChecks = true;
+        try { SyncChecksCore(e); } finally { _syncingChecks = false; }
+        UpdateSummaryAndSteps();
+    }
+
+    private void SyncChecksCore(SelectionChangedEventArgs e)
+    {
+        foreach (var r in e.RemovedItems.OfType<PhotoItem>())
+            if (_autoChecked.Remove(r)) r.IsChecked = false;
+        if (PhotoList.SelectedItems.Count > 1)
+        {
+            foreach (var p in PhotoList.SelectedItems.OfType<PhotoItem>())
+                if (!p.IsChecked) { p.IsChecked = true; _autoChecked.Add(p); }
+        }
+        else
+        {
+            foreach (var p in _autoChecked.ToList()) p.IsChecked = false;
+            _autoChecked.Clear();
+        }
+    }
+
     private void PhotoList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        SyncChecksWithSelection(e);
         // Bei Mehrfachauswahl zeigt die Vorschau das zuletzt angeklickte Foto.
         var photo = (e.AddedItems.Count > 0 ? e.AddedItems[e.AddedItems.Count - 1] : PhotoList.SelectedItem) as PhotoItem;
         if (photo == null || !PhotoList.SelectedItems.Contains(photo))
@@ -1682,7 +1744,12 @@ public partial class MainWindow : Window
         UpdateExample();
     }
 
-    private void Check_Changed(object sender, RoutedEventArgs e) => UpdateExample();
+    private void Check_Changed(object sender, RoutedEventArgs e)
+    {
+        // Ein von Hand umgeschalteter Haken gehört nicht mehr zur automatischen Mehrfachauswahl.
+        if (!_syncingChecks && sender is FrameworkElement { DataContext: PhotoItem p }) _autoChecked.Remove(p);
+        UpdateExample();
+    }
 
     // ---------- Namensformat ----------
 
@@ -2134,6 +2201,37 @@ public partial class MainWindow : Window
         ScrollViewer.SetHorizontalScrollBarVisibility(PhotoList, ScrollBarVisibility.Disabled);
     }
 
+    // Kleine runde Badges: GPS (grün Pin / orange durchgestrichen) und – nur bei unbekanntem Datum – ein orangener Kalender.
+    private FrameworkElementFactory GpsBadges(double glyph, bool vertical = false)
+    {
+        FrameworkElementFactory Badge(string g, string? brushPath, string? tipPath, string? tip, string? strikePath, string? visPath)
+        {
+            var b = new FrameworkElementFactory(typeof(Border));
+            b.SetValue(Border.CornerRadiusProperty, new CornerRadius(glyph));
+            b.SetValue(Border.PaddingProperty, new Thickness(glyph * 0.28));
+            b.SetValue(FrameworkElement.MarginProperty, new Thickness(1));
+            if (brushPath != null) b.SetBinding(Border.BackgroundProperty, new Binding(brushPath));
+            else b.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xD9, 0x8A, 0x00)));
+            if (tipPath != null) b.SetBinding(FrameworkElement.ToolTipProperty, new Binding(tipPath));
+            else if (tip != null) b.SetValue(FrameworkElement.ToolTipProperty, tip);
+            if (visPath != null) b.SetBinding(UIElement.VisibilityProperty, new Binding(visPath));
+            var t = new FrameworkElementFactory(typeof(TextBlock));
+            t.SetValue(TextBlock.TextProperty, g);
+            t.SetValue(TextBlock.FontFamilyProperty, new FontFamily("Segoe MDL2 Assets"));
+            t.SetValue(TextBlock.FontSizeProperty, glyph);
+            t.SetValue(TextBlock.ForegroundProperty, Brushes.White);
+            if (strikePath != null) t.SetBinding(TextBlock.TextDecorationsProperty, new Binding(strikePath));
+            b.AppendChild(t);
+            return b;
+        }
+        var panel = new FrameworkElementFactory(typeof(StackPanel));
+        panel.SetValue(StackPanel.OrientationProperty, vertical ? Orientation.Vertical : Orientation.Horizontal);
+        panel.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        panel.AppendChild(Badge("\uE787", null, null, "Aufnahmedatum unbekannt", null, "DateUnknownVisibility"));
+        panel.AppendChild(Badge("\uE707", "GpsBrush", "GpsTip", null, "GpsStrike", null));
+        return panel;
+    }
+
     private FrameworkElementFactory CheckFactory(int size)
     {
         var cb = new FrameworkElementFactory(typeof(CheckBox));
@@ -2162,6 +2260,12 @@ public partial class MainWindow : Window
         bar.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Bottom);
         bar.SetBinding(Border.BackgroundProperty, new Binding("StatusBrush"));
         grid.AppendChild(bar);
+
+        var badges = GpsBadges(size >= 160 ? 15 : size >= 96 ? 12 : size >= 56 ? 9 : 7);
+        badges.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Right);
+        badges.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Bottom);
+        badges.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 2, 6));
+        grid.AppendChild(badges);
 
         var cb = CheckFactory(size);
         cb.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
@@ -2209,6 +2313,11 @@ public partial class MainWindow : Window
         img.SetValue(Image.StretchProperty, Stretch.UniformToFill);
         border.AppendChild(img);
         dock.AppendChild(border);
+
+        var rowBadges = GpsBadges(thumb >= 56 ? 13 : 11);
+        rowBadges.SetValue(DockPanel.DockProperty, Dock.Right);
+        rowBadges.SetValue(FrameworkElement.MarginProperty, new Thickness(6, 0, 4, 0));
+        dock.AppendChild(rowBadges);
 
         FrameworkElementFactory Text(string path, double size = 12, Brush? fg = null, string? fmt = null)
         {

@@ -1,3 +1,4 @@
+using System.Windows;
 using System.ComponentModel;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -20,7 +21,7 @@ public class PhotoItem : INotifyPropertyChanged
     public DateTime DateTaken
     {
         get => _dateTaken;
-        set { _dateTaken = value; OnChanged(nameof(DateTaken)); }
+        set { _dateTaken = value; OnChanged(nameof(DateTaken)); OnChanged(nameof(DateUnknown)); }
     }
 
     // Gruppenname für die Ansicht "nach Tag gruppieren"
@@ -29,7 +30,11 @@ public class PhotoItem : INotifyPropertyChanged
     // true, wenn das Foto schon ein Aufnahmedatum in den EXIF-Daten hatte
     public bool HasExifDate { get; init; }
     // true, wenn das Datum in der App geändert wurde (wird beim Anwenden in die EXIF-Daten geschrieben)
-    public bool DateEdited { get; set; }
+    private bool _dateEdited;
+    public bool DateEdited { get => _dateEdited; set { _dateEdited = value; OnChanged(nameof(DateUnknown)); } }
+    // Unbekanntes Datum: im Foto keines (und nicht in der App gesetzt) oder 1900 / 2000 (Platzhalter)
+    public bool DateUnknown => DateTaken.Year <= 2000 || (!HasExifDate && !DateEdited);
+    public Visibility DateUnknownVisibility => DateUnknown ? Visibility.Visible : Visibility.Collapsed;
     public bool HasGps { get; init; }
     // In dieser Sitzung bereits getaggt und geschrieben (Original ohne GPS, Kopie hat GPS)
     public bool Done { get; set; }
@@ -50,6 +55,15 @@ public class PhotoItem : INotifyPropertyChanged
         HasAssigned ? (AssignedLat!.Value, AssignedLon!.Value)
         : (Lat.HasValue && Lon.HasValue ? (Lat.Value, Lon.Value) : null);
 
+    // GPS-Status für die Badges in allen Ansichten: im Foto vorhanden, per Pin zugeordnet oder schon geschrieben
+    public bool GpsOn => HasGps || HasAssigned || Done;
+    public Brush GpsBrush => GpsOn ? GpsGreen : GpsOrange;
+    public string GpsTip => GpsOn ? (HasGps ? "GPS vorhanden" : "Standort zugeordnet") : "Kein GPS";
+    public TextDecorationCollection? GpsStrike => GpsOn ? null : TextDecorations.Strikethrough;
+    private static readonly Brush GpsGreen = Freeze(new SolidColorBrush(Color.FromRgb(0x2E, 0x7D, 0x32)));
+    private static readonly Brush GpsOrange = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0x8A, 0x00)));
+    private static Brush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
+
     public bool IsChecked
     {
         get => _isChecked;
@@ -59,7 +73,7 @@ public class PhotoItem : INotifyPropertyChanged
     public string Status
     {
         get => _status;
-        set { _status = value; OnChanged(nameof(Status)); }
+        set { _status = value; OnChanged(nameof(Status)); OnChanged(nameof(GpsOn)); OnChanged(nameof(GpsBrush)); OnChanged(nameof(GpsTip)); OnChanged(nameof(GpsStrike)); }
     }
 
     public Brush StatusBrush

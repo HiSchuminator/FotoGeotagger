@@ -169,10 +169,14 @@
 
                     <WrapPanel Grid.Row="0">
                         <ToggleButton x:Name="FmtAll" Style="{StaticResource Chip}" Content="Alle Formate" Click="FmtAll_Click"/>
-                        <ToggleButton x:Name="FmtJpg" Style="{StaticResource Chip}" Content="JPG" Click="Fmt_Click"/>
-                        <ToggleButton x:Name="FmtTiff" Style="{StaticResource Chip}" Content="TIFF" Click="Fmt_Click"/>
-                        <ToggleButton x:Name="FmtPng" Style="{StaticResource Chip}" Content="PNG" Click="Fmt_Click"/>
-                        <ToggleButton x:Name="FmtRaw" Style="{StaticResource Chip}" Content="HEIC/RAW" Click="Fmt_Click"
+                        <ToggleButton x:Name="FmtPhotos" Style="{StaticResource Chip}" Content="Fotos" Click="FmtPhotos_Click"
+                                      ToolTip="Fotos (JPG, TIFF, PNG, HEIC/RAW) mit auflisten. Der Pfeil wählt die Formate."/>
+                        <Button x:Name="PhotoFormatsButton" Content="▾" Padding="6,1" Margin="-4,0,10,4" Click="PhotoFormats_Click" Background="Transparent" BorderThickness="0"
+                                ToolTip="Fotoformate auswählen"/>
+                        <ToggleButton x:Name="FmtJpg" Visibility="Collapsed" Content="JPG" Click="Fmt_Click"/>
+                        <ToggleButton x:Name="FmtTiff" Visibility="Collapsed" Content="TIFF" Click="Fmt_Click"/>
+                        <ToggleButton x:Name="FmtPng" Visibility="Collapsed" Content="PNG" Click="Fmt_Click"/>
+                        <ToggleButton x:Name="FmtRaw" Visibility="Collapsed" Content="HEIC/RAW" Click="Fmt_Click"
                                       ToolTip="HEIC und Kamera-RAW (DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF …). Diese Dateien bleiben unverändert, der Standort kommt in eine XMP-Begleitdatei."/>
                         <ToggleButton x:Name="FmtVideo" Style="{StaticResource Chip}" Content="Video" Click="Fmt_Click"
                                       ToolTip="Videos (MP4, MOV, AVI, MKV …) mit auflisten. Sie werden unverändert kopiert und sortiert; der Standort steht in einer XMP-Begleitdatei."/>

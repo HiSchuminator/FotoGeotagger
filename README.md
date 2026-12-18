@@ -121,3 +121,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Explorer-Ansichten (Symbole, Liste, Details, Kacheln, Inhalt), Videoformate, Ort und Datum in einer Karte unter der Map (v1.20).
 
 - Eigene Dateiendungen (Menue am Video-Chip), v1.21.
+
+- GPS- und Datum-Badges in allen Ansichten, Haken bei Mehrfachauswahl, Foto-Formate im Dropdown (v1.22).
