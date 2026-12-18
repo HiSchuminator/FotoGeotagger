@@ -71,45 +71,18 @@
         <!-- Kopfleiste: Schritte, Quelle, Ziel, Optionen -->
         <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="14,8">
             <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock x:Name="Step1" Style="{StaticResource StepText}" Text="1  Quelle"/>
                     <TextBlock x:Name="Step2" Style="{StaticResource StepText}" Text="2  Fotos wählen"/>
                     <TextBlock x:Name="Step3" Style="{StaticResource StepText}" Text="3  Ort setzen"/>
                     <TextBlock x:Name="Step4" Style="{StaticResource StepText}" Text="4  Schreiben"/>
                 </StackPanel>
-                <Grid Grid.Row="1">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="3*"/>
-                        <ColumnDefinition Width="18"/>
-                        <ColumnDefinition Width="2.4*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <DockPanel Grid.Column="0">
-                        <TextBlock DockPanel.Dock="Left" Text="Quelle" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <CheckBox x:Name="SubfolderBox" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0"
-                                  Checked="Subfolder_Changed" Unchecked="Subfolder_Changed"
-                                  ToolTip="Fotos aus allen Unterordnern des Quellordners mit auflisten. In der Fotoliste steht dann der Unterordner dabei.">
-                            <TextBlock Text="mit Unterordnern"/>
-                        </CheckBox>
-                        <Button DockPanel.Dock="Right" Content="Wählen …" Margin="6,0,0,0" Click="BrowseSource_Click"
-                                ToolTip="Quellordner wählen: direkt als Ordner oder über ein Foto mit Vorschau"/>
-                        <ComboBox x:Name="SourceBox" KeyDown="Source_KeyDown" LostFocus="Source_LostFocus"
-                                  DataObject.Pasting="Source_Pasting" SelectionChanged="Source_SelectionChanged"
-                                  ToolTip="Pfad eintippen oder einfügen (Strg+V), Enter übernimmt. Pfeil: zuletzt benutzte Ordner"/>
-                    </DockPanel>
-                    <DockPanel Grid.Column="2">
-                        <TextBlock DockPanel.Dock="Left" Text="Ziel" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <Button DockPanel.Dock="Right" Content="Wählen …" Margin="6,0,0,0" Click="BrowseTarget_Click"/>
-                        <ComboBox x:Name="TargetBox" LostFocus="Target_LostFocus"
-                                  ToolTip="Pfad eintippen oder einfügen (Strg+V). Pfeil: zuletzt benutzte Ordner"/>
-                    </DockPanel>
-                    <Button x:Name="OptionsButton" Grid.Column="3" Content="⚙ Optionen" Margin="14,0,0,0" Click="Options_Click"
+                <Button x:Name="OptionsButton" Grid.Column="1" Content="⚙ Optionen" Margin="14,0,0,0" Padding="12,4" Click="Options_Click"
                             ToolTip="Überschreiben, Ortsstichwörter, Dateidatum und Namensformat"/>
-                </Grid>
                 <Popup x:Name="OptionsPopup" PlacementTarget="{Binding ElementName=OptionsButton}" Placement="Bottom"
                        StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-200" Closed="OptionsPopup_Closed">
                     <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="14" Width="380" Margin="0,4,8,8">
@@ -162,12 +135,48 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*" MinHeight="120"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition x:Name="DetailRow" Height="190" MinHeight="110"/>
                     </Grid.RowDefinitions>
 
-                    <WrapPanel Grid.Row="0">
+        <Grid x:Name="FolderGrid" Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Quelle" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <ComboBox x:Name="SourceBox" Grid.Row="0" Grid.Column="1" KeyDown="Source_KeyDown" LostFocus="Source_LostFocus"
+                      DataObject.Pasting="Source_Pasting" SelectionChanged="Source_SelectionChanged"
+                      ToolTip="Pfad eintippen oder einfügen (Strg+V), Enter übernimmt. Pfeil: zuletzt benutzte Ordner"/>
+            <Button Grid.Row="0" Grid.Column="2" Content="Wählen …" Margin="6,0,0,0" Click="BrowseSource_Click"
+                    ToolTip="Quellordner wählen: direkt als Ordner oder über ein Foto mit Vorschau"/>
+            <CheckBox x:Name="SubfolderBox" Grid.Row="0" Grid.Column="3" VerticalAlignment="Center" Margin="12,0,0,0"
+                      Checked="Subfolder_Changed" Unchecked="Subfolder_Changed"
+                      ToolTip="Fotos aus allen Unterordnern des Quellordners mit auflisten. In der Fotoliste steht dann der Unterordner dabei.">
+                <TextBlock Text="mit Unterordnern"/>
+            </CheckBox>
+
+            <TextBlock x:Name="TargetLabel" Grid.Row="1" Grid.Column="0" Text="Ziel" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,8,10,0"/>
+            <ComboBox x:Name="TargetBox" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" LostFocus="Target_LostFocus"
+                      ToolTip="Pfad eintippen oder einfügen (Strg+V). Pfeil: zuletzt benutzte Ordner"/>
+            <Button x:Name="TargetBrowse" Grid.Row="1" Grid.Column="2" Content="Wählen …" Margin="6,8,0,0" Click="BrowseTarget_Click"/>
+            <TextBlock x:Name="TargetOffHint" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Text="Originale werden überschrieben – kein Zielordner" Visibility="Collapsed"
+                       Foreground="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0"/>
+
+
+        </Grid>
+
+                    <WrapPanel Grid.Row="1">
                         <ToggleButton x:Name="FmtAll" Style="{StaticResource Chip}" Content="Alle Formate" Click="FmtAll_Click"/>
                         <ToggleButton x:Name="FmtPhotos" Style="{StaticResource Chip}" Content="Fotos" Click="FmtPhotos_Click"
                                       ToolTip="Fotos (JPG, TIFF, PNG, HEIC/RAW) mit auflisten. Der Pfeil wählt die Formate."/>
@@ -188,7 +197,7 @@
                                       ToolTip="Zeigt nur Fotos ohne Aufnahmedatum oder mit Datum 01.01.1900 / 01.01.2000 (oder älter)"/>
                     </WrapPanel>
 
-                    <WrapPanel Grid.Row="1" Margin="0,2,0,4">
+                    <WrapPanel Grid.Row="2" Margin="0,2,0,4">
                         <Button Content="Auswahl ▾" Padding="10,3" Margin="0,0,6,4" Click="OpenMenu_Click">
                             <Button.ContextMenu>
                                 <ContextMenu>
@@ -239,13 +248,13 @@
                                       ToolTip="Fotos nach Aufnahmetag gruppieren; „Tag anwählen“ hakt einen ganzen Tag an"/>
                     </WrapPanel>
 
-                    <DockPanel Grid.Row="2" Margin="0,0,0,6">
+                    <DockPanel Grid.Row="3" Margin="0,0,0,6">
                         <Button DockPanel.Dock="Right" x:Name="ViewButton" Content="Anzeigen ▾" Padding="12,3" Margin="8,0,0,0" Click="ViewButton_Click"
                                 ToolTip="Ansicht der Fotoliste wie im Windows-Explorer: Symbolgrößen, Liste, Details, Kacheln, Inhalt (auch Strg + Mausrad)"/>
                         <TextBlock x:Name="CountText" Text="Fotos (0)" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                     </DockPanel>
 
-                <ListBox Grid.Row="3" x:Name="PhotoList" BorderBrush="{StaticResource Line}"
+                <ListBox Grid.Row="4" x:Name="PhotoList" BorderBrush="{StaticResource Line}"
                          SelectionMode="Extended" KeyDown="PhotoList_KeyDown"
                          SelectionChanged="PhotoList_SelectionChanged"
                          PreviewMouseLeftButtonDown="PhotoList_MouseDown" PreviewMouseMove="PhotoList_MouseMove" PreviewMouseWheel="PhotoList_MouseWheel" MouseDoubleClick="PhotoList_DoubleClick"
@@ -274,9 +283,9 @@
                 </ListBox>
 
                     <!-- Foto-Detail: Vorschau des gewählten Fotos (Doppelklick öffnet es groß) -->
-                    <GridSplitter Grid.Row="4" Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                    <GridSplitter Grid.Row="5" Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
                                   ToolTip="Ziehen, um die Vorschau größer oder kleiner zu machen"/>
-                    <Border Grid.Row="5" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
+                    <Border Grid.Row="6" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="260"/>

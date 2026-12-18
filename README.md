@@ -123,3 +123,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Eigene Dateiendungen (Menue am Video-Chip), v1.21.
 
 - GPS- und Datum-Badges in allen Ansichten, Haken bei Mehrfachauswahl, Foto-Formate im Dropdown (v1.22).
+
+- Quell- und Zielordner untereinander im linken Panel, Zielzeile bei Ueberschreiben ausgegraut (v1.23).

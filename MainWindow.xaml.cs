@@ -2440,6 +2440,9 @@ public partial class MainWindow : Window
     {
         bool on = OverwriteBox.IsChecked == true;
         TargetBox.IsEnabled = on == false;
+        TargetBrowse.IsEnabled = on == false;
+        TargetLabel.Opacity = on ? 0.4 : 1;
+        TargetOffHint.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         FolderBox.IsEnabled = on == false;
         RenameBox.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         UpdateExample();
