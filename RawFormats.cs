@@ -16,8 +16,14 @@ public static class RawFormats
     public static readonly string[] VideoExtensions =
         { ".mp4", ".mov", ".m4v", ".avi", ".mkv", ".wmv", ".mts", ".m2ts", ".3gp", ".mpg", ".webm" };
 
-    public static bool IsVideo(string path) =>
-        VideoExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
+    // Vom Benutzer eingetragene weitere Endungen (z. B. ".ts", ".flv"): werden wie Videos behandelt (unverändert kopiert, Standort per .xmp).
+    public static HashSet<string> Custom { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsVideo(string path)
+    {
+        string e = Path.GetExtension(path).ToLowerInvariant();
+        return VideoExtensions.Contains(e) || Custom.Contains(e);
+    }
 
     public static bool IsRawOrHeic(string path) =>
         Extensions.Contains(Path.GetExtension(path).ToLowerInvariant());

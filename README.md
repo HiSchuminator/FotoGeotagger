@@ -119,3 +119,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Dateinamen-Vorschlaege mit Original-Dateiname im Aufklappmenue (v1.19).
 
 - Explorer-Ansichten (Symbole, Liste, Details, Kacheln, Inhalt), Videoformate, Ort und Datum in einer Karte unter der Map (v1.20).
+
+- Eigene Dateiendungen (Menue am Video-Chip), v1.21.

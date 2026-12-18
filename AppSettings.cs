@@ -48,6 +48,7 @@ public class AppSettings
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
     public List<string>? VideoFormats { get; set; }
+    public List<string>? CustomExtensions { get; set; }
 
     // Datei-Änderungs- und Erstelldatum auf das Aufnahmedatum setzen
     public bool SetFileDate { get; set; }

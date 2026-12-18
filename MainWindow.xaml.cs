@@ -446,6 +446,7 @@ public partial class MainWindow : Window
     private HashSet<string> _enabledFormats = new(ImageFormats.Names);
     private void InitFormats()
     {
+        RawFormats.Custom = new HashSet<string>(_settings.CustomExtensions ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         if (_settings.Formats != null)
         {
             _enabledFormats = new HashSet<string>(_settings.Formats.Where(f => ImageFormats.Names.Contains(f)));
@@ -772,7 +773,7 @@ public partial class MainWindow : Window
     private HashSet<string> VideoExts => _videoExts ??= new HashSet<string>(
         _settings.VideoFormats ?? VideoGroups.SelectMany(g => g.Exts), StringComparer.OrdinalIgnoreCase);
 
-    private bool VideoExtEnabled(string path) => VideoExts.Contains(Path.GetExtension(path));
+    private bool VideoExtEnabled(string path) => VideoExts.Contains(Path.GetExtension(path)) || RawFormats.Custom.Contains(Path.GetExtension(path));
 
     private void VideoFormats_Click(object sender, RoutedEventArgs e)
     {
@@ -791,7 +792,42 @@ public partial class MainWindow : Window
             };
             menu.Items.Add(item);
         }
+        menu.Items.Add(new Separator());
+        string custom = RawFormats.Custom.Count == 0 ? "" : " (" + string.Join(", ", RawFormats.Custom.OrderBy(x => x)) + ")";
+        var cust = new MenuItem { Header = "Eigene Endungen …" + custom };
+        cust.Click += (_, _) => EditCustomExtensions();
+        menu.Items.Add(cust);
         menu.IsOpen = true;
+    }
+
+    private async void EditCustomExtensions()
+    {
+        var dlg = new InputWindow(this, "Eigene Dateiendungen",
+            "Weitere Dateiendungen, die wie Videos behandelt werden (unverändert kopiert und sortiert, Standort in .xmp). Mehrere mit Komma trennen, z. B. .ts, .flv, .vob:",
+            string.Join(", ", RawFormats.Custom.OrderBy(x => x)), "Übernehmen");
+        if (dlg.ShowDialog() != true) return;
+        var list = new List<string>();
+        var rejected = new List<string>();
+        foreach (var raw in dlg.Value.Split(',', ';', ' ', '\t'))
+        {
+            string t = raw.Trim().TrimStart('*').ToLowerInvariant();
+            if (t.Length == 0) continue;
+            if (!t.StartsWith('.')) t = "." + t;
+            if (t.Length < 2 || t.Length > 8 || !t.Skip(1).All(char.IsLetterOrDigit)) { rejected.Add(raw.Trim()); continue; }
+            string? g = ImageFormats.GroupOf("x" + t);
+            if (g != null && g != "Video") { rejected.Add(t + " (ist schon " + g + ")"); continue; }
+            if (RawFormats.VideoExtensions.Contains(t)) continue; // schon als Standardformat vorhanden
+            if (!list.Contains(t)) list.Add(t);
+        }
+        RawFormats.Custom = new HashSet<string>(list, StringComparer.OrdinalIgnoreCase);
+        _settings.CustomExtensions = list;
+        if (list.Count > 0) _enabledFormats.Add("Video");
+        _settings.Save();
+        SyncFormatBoxes();
+        FormatsChanged();
+        StatusText.Text = (list.Count == 0 ? "Keine eigenen Endungen." : "Eigene Endungen: " + string.Join(", ", list) + ".")
+            + (rejected.Count > 0 ? " Nicht übernommen: " + string.Join(", ", rejected) + "." : "");
+        if (!string.IsNullOrEmpty(_loadedSource) && Directory.Exists(_loadedSource)) await LoadPhotosAsync(_loadedSource);
     }
 
     private void FormatsChanged()
