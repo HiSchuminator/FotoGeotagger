@@ -1719,6 +1719,23 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter) ApplyDateToSelected();
     }
 
+    // Direktwahl „Datum unbekannt“: 01.01.1900 für die markierten Fotos, ohne Markierung für das gewählte Foto.
+    private void DateUnknown_Click(object sender, RoutedEventArgs e)
+    {
+        var value = new DateTime(1900, 1, 1);
+        var targets = Visible.Where(p => p.IsChecked).ToList();
+        if (targets.Count == 0 && PhotoList.SelectedItem is PhotoItem sel) targets.Add(sel);
+        if (targets.Count == 0) { StatusText.Text = "Markieren oder wählen Sie zuerst die Fotos, deren Datum unbekannt sein soll."; return; }
+        foreach (var p in targets) { p.DateTaken = value; p.DateEdited = true; }
+        _updatingDate = true;
+        DatePick.SelectedDate = value;
+        TimeBox.Text = "00:00:00";
+        _updatingDate = false;
+        RefreshGrouping();
+        UpdateExample();
+        StatusText.Text = $"Datum auf „unbekannt“ (01.01.1900) gesetzt für {targets.Count} {(targets.Count == 1 ? "Foto" : "Fotos")}.";
+    }
+
     private void DateToChecked_Click(object sender, RoutedEventArgs e)
     {
         var value = ReadDateFields();

@@ -125,3 +125,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - GPS- und Datum-Badges in allen Ansichten, Haken bei Mehrfachauswahl, Foto-Formate im Dropdown (v1.22).
 
 - Quell- und Zielordner untereinander im linken Panel, Zielzeile bei Ueberschreiben ausgegraut (v1.23).
+
+- Button "Datum unbekannt" zur Direktwahl neben "Auf markierte" (v1.24).

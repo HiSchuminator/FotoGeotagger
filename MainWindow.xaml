@@ -375,8 +375,10 @@
                             <TextBox x:Name="TimeBox" Width="78" Margin="0,0,6,4" Text="12:00:00"
                                      FontFamily="Consolas" TextAlignment="Center" LostFocus="TimeBox_LostFocus" KeyDown="TimeBox_KeyDown"
                                      ToolTip="Uhrzeit (HH:mm:ss)"/>
-                            <Button Content="Auf markierte" Margin="0,0,16,4" Click="DateToChecked_Click"
+                            <Button Content="Auf markierte" Margin="0,0,6,4" Click="DateToChecked_Click"
                                     ToolTip="Datum und Uhrzeit auf alle markierten Fotos übertragen"/>
+                            <Button Content="Datum unbekannt" Margin="0,0,16,4" Click="DateUnknown_Click"
+                                    ToolTip="Setzt bei den markierten Fotos (sonst beim gewählten Foto) das Aufnahmedatum auf „unbekannt“ (01.01.1900). Fotos mit unbekanntem Datum lassen sich mit dem Filter „Datum unbekannt“ wiederfinden."/>
                             <CheckBox x:Name="KeepDateBox" VerticalAlignment="Center" Margin="0,0,0,4"
                                       Checked="FileDate_Changed" Unchecked="FileDate_Changed"
                                       ToolTip="Schreibt nur die GPS-Daten in das Foto. Das Aufnahmedatum im Foto bleibt unverändert, auch wenn hier ein anderes Datum eingestellt ist.">
