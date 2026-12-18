@@ -219,7 +219,7 @@ public partial class MainWindow
         // ---- Aktionsleiste unten: Papierkorb als Hauptaktion in der Ansicht Aufräumen ----
         _modernTrash = new Button
         {
-            Content = "Löschen", Padding = new Thickness(22, 10, 22, 10), FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed,
+            Content = "Löschen", Padding = new Thickness(16, 5, 16, 5), FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed,
             Background = new SolidColorBrush(Color.FromRgb(0xA3, 0x2D, 0x2D)), Foreground = Brushes.White,
             ToolTip = "Markierte Fotos in den Windows-Papierkorb verschieben (Entf-Taste). Dort lassen sie sich wiederherstellen."
         };

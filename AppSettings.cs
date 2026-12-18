@@ -13,6 +13,9 @@ public class Favorite
 public class AppSettings
 {
     public string LastSourceFolder { get; set; } = "";
+    // Beim Start höchstens einmal pro Woche still bei GitHub nachsehen, ob es eine neuere Version gibt (zeigt nur einen Hinweis, installiert nichts)
+    public bool AutoUpdateCheck { get; set; } = true;
+    public DateTime? LastUpdateCheck { get; set; }
     public string ArchiveFolder { get; set; } = "";
     // Fotos aus Unterordnern des Quellordners mit auflisten
     public bool IncludeSubfolders { get; set; } = true;

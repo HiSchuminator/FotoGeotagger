@@ -47,6 +47,7 @@ public partial class MainWindow : Window
             UpdateUndoButton();
             ArchiveBox.Text = _settings.ArchiveFolder;
             _ = RefreshArchiveAsync(false);
+            _ = SilentUpdateCheckAsync();
             await InitMapAsync();
         };
         UpdateExample();
@@ -508,6 +509,25 @@ public partial class MainWindow : Window
 
     // Entfernt den Standort aus den markierten Originalfotos (z. B. falsch getaggte Fotos).
     private bool _updateBusy;
+
+    // Beim Start, höchstens einmal pro Woche: still nachsehen, ob es eine neuere Version gibt. Nur ein Hinweis in der Fußzeile, kein Fenster, kein Download.
+    private async Task SilentUpdateCheckAsync()
+    {
+        try
+        {
+            if (!_settings.AutoUpdateCheck) return;
+            if (_settings.LastUpdateCheck is DateTime last && DateTime.Now - last < TimeSpan.FromDays(7)) return;
+            await Task.Delay(TimeSpan.FromSeconds(6));      // erst das Fenster fertig aufbauen lassen
+            var info = await UpdateChecker.CheckAsync();
+            _settings.LastUpdateCheck = DateTime.Now; _settings.Save();
+            if (info == null) return;
+            UpdateButton.Content = $"⬆ Update {info.Version.Major}.{info.Version.Minor} verfügbar";
+            UpdateButton.Foreground = (System.Windows.Media.Brush)FindResource("Accent");
+            UpdateButton.FontWeight = FontWeights.SemiBold;
+            UpdateButton.ToolTip = $"Neue Version {info.Version.Major}.{info.Version.Minor} auf GitHub – klicken zum Ansehen und Installieren";
+        }
+        catch { /* keine Verbindung o. Ä.: beim nächsten Start wieder versuchen */ }
+    }
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {
@@ -1079,6 +1099,7 @@ public partial class MainWindow : Window
 
         DateTime? lastDate = _settings.LastDate;
         int doneCount = 0;
+        bool loadDone = false;
         var loaded = await Task.Run(() =>
         {
             var arr = new PhotoItem?[files.Count];
@@ -1123,7 +1144,7 @@ public partial class MainWindow : Window
                 if (n % 5 == 0 || n == files.Count)
                     Dispatcher.BeginInvoke(() =>
                     {
-                        if (gen != _loadGen) return;
+                        if (gen != _loadGen || loadDone) return;
                         Progress.Value = n;
                         StatusText.Text = $"Fotos werden gelesen … {n} / {files.Count}";
                     });
@@ -1131,6 +1152,7 @@ public partial class MainWindow : Window
             return arr.Where(x => x != null).Select(x => x!).ToList();
         });
 
+        loadDone = true;   // spätere Fortschrittsmeldungen dieses Laufs verwerfen
         if (gen != _loadGen) return;
         foreach (var p in loaded) _photos.Add(p);
         if (cache != null) _ = Task.Run(cache.Save);
