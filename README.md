@@ -115,3 +115,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - HEIC/RAW-Unterstuetzung (v1.17): Dateien bleiben unveraendert, Standort/Datum in XMP-Begleitdatei. Manuelle Update-Pruefung mit Download und Installation ("Nach Update suchen").
 
 - Ordnerstruktur im Zielordner (z. B. YYYY/MM, Bundesland/Ort), Platzhalter Original und Unterordner, exakte Duplikate in der Auswahl erkennen, Dateidatum-Fallback = aelteres von Erstell-/Aenderungsdatum (v1.18).
+
+- Dateinamen-Vorschlaege mit Original-Dateiname im Aufklappmenue (v1.19).

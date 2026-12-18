@@ -369,7 +369,12 @@ public partial class MainWindow : Window
     {
         "YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX",
         "YYYY-MM-DD_Bundesland_Ort_XXX",
-        "YYYY-MM-DD_Bundesland_Ort"
+        "YYYY-MM-DD_Bundesland_Ort",
+        "YYYY-MM-DD_HHMMSS_XXX",
+        "YYYY-MM-DD_HHMMSS",
+        "YYYY-MM-DD_HHMMSS_Original",
+        "YYYY-MM-DD_Original",
+        "Original"
     };
 
     private static readonly string[] FolderPresets =
