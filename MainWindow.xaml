@@ -212,19 +212,49 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <Button Content="Zuordnen ▾" Padding="10,3" Margin="0,0,6,4" Click="OpenMenu_Click"
-                                ToolTip="Fotos einem Ort zuordnen: Pin, anderes Foto, Zeit oder GPX-Track">
-                            <Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Pin den markierten Fotos zuweisen" Click="AssignPin_Click"/>
-                                    <MenuItem Header="Ort des gewählten Fotos übertragen" Click="TransferLocation_Click"/>
-                                    <MenuItem Header="Nach Zeit zuordnen …" Click="TimeMatch_Click"/>
-                                    <MenuItem Header="GPX-Track …" Click="GpxMatch_Click"/>
-                                    <Separator/>
-                                    <MenuItem Header="Zugeordneten Ort entfernen" Click="ClearAssigned_Click"/>
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
+                        <Button x:Name="AssignButton" Content="Zuordnen ▾" Padding="10,3" Margin="0,0,6,4" Click="Assign_Click"
+                                ToolTip="Fotos einem Ort zuordnen: Pin, anderes Foto, Zeit oder GPX-Track"/>
+                        <Popup x:Name="AssignPopup" PlacementTarget="{Binding ElementName=AssignButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                            <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="14" Width="430" Margin="0,4,8,8">
+                                <StackPanel>
+                                    <TextBlock Text="ORT ZUORDNEN" Style="{StaticResource GroupHead}"/>
+                                    <WrapPanel Margin="0,8,0,10">
+                                        <Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="AssignInfoMarked" FontSize="12"/></Border>
+                                        <Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="AssignInfoPin" FontSize="12"/></Border>
+                                        <Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="AssignInfoDone" FontSize="12"/></Border>
+                                    </WrapPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Pin zuweisen" FontWeight="SemiBold"/><TextBlock x:Name="AssignSubPin" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <Button Grid.Column="1" Content="Zuweisen" Padding="12,3" VerticalAlignment="Center" Click="AssignCard_Pin"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Ort übertragen" FontWeight="SemiBold"/><TextBlock x:Name="AssignSubTransfer" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <Button Grid.Column="1" Content="Übertragen" Padding="12,3" VerticalAlignment="Center" Click="AssignCard_Transfer"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Nach Zeit" FontWeight="SemiBold"/><TextBlock Text="Fotos ohne GPS bekommen den Ort des zeitlich nächsten Fotos mit GPS. Den größten Abstand stellst du im nächsten Fenster ein." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <Button Grid.Column="1" Content="Zuordnen …" Padding="12,3" VerticalAlignment="Center" Click="AssignCard_Time"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="GPX-Track" FontWeight="SemiBold"/><TextBlock Text="Orte aus einer aufgezeichneten Route (GPX-Datei) anhand der Aufnahmezeit, mit Zeitversatz." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <Button Grid.Column="1" Content="Datei wählen …" Padding="12,3" VerticalAlignment="Center" Click="AssignCard_Gpx"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,10,0,8"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Zuordnung entfernen" Padding="8,2" FontSize="12" Foreground="#A32D2D" Background="Transparent" BorderThickness="0" Click="AssignCard_Clear"
+                                                ToolTip="Entfernt den zugeordneten Ort bei den markierten Fotos"/>
+                                        <TextBlock Text="Zugeordnete Orte werden erst beim Anwenden geschrieben." FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
                         <Button Content="Datum ▾" Padding="10,3" Margin="0,0,6,4" Click="OpenMenu_Click"
                                 ToolTip="Aufnahmedatum der markierten Fotos ändern">
                             <Button.ContextMenu>
@@ -335,14 +365,57 @@
                               ToolTip="Ort suchen, z. B. Florenz. Pfeil: zuletzt gesuchte Orte"/>
                 </DockPanel>
                 <DockPanel Grid.Row="1" Margin="12,0,12,10" LastChildFill="True">
-                    <TextBlock DockPanel.Dock="Left" Text="Besuchte Orte" VerticalAlignment="Center" Margin="0,0,8,0"
-                               Foreground="{StaticResource Muted}"/>
-                    <Button DockPanel.Dock="Right" Content="Neu einlesen" Margin="8,0,0,0" Click="ArchiveRescan_Click"
-                            ToolTip="Alle Fotos im Archiv komplett neu auslesen"/>
-                    <Button DockPanel.Dock="Right" Content="Archiv wählen …" Margin="8,0,0,0" Click="ArchiveBrowse_Click"/>
-                    <ComboBox x:Name="ArchiveBox" KeyDown="ArchiveBox_KeyDown" LostFocus="ArchiveBox_LostFocus"
-                              SelectionChanged="ArchiveBox_SelectionChanged"
-                              ToolTip="Ordner mit Ihren getaggten Fotos (inkl. Unterordner) – Pfad einfügen und Enter. Pfeil: zuletzt benutzte Ordner"/>
+                    <ComboBox x:Name="ArchiveBox" DockPanel.Dock="Left" Visibility="Collapsed" KeyDown="ArchiveBox_KeyDown" LostFocus="ArchiveBox_LostFocus"
+                              SelectionChanged="ArchiveBox_SelectionChanged"/>
+                    <Button DockPanel.Dock="Right" x:Name="ArchiveMenuButton" Content="⋯" Padding="12,3" Margin="8,0,0,0" Click="ArchiveMenu_Click"
+                            ToolTip="Archivordner wählen, Archiv neu einlesen"/>
+                    <Popup x:Name="PlacesPopup" DockPanel.Dock="Left" PlacementTarget="{Binding ElementName=ArchiveChip}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Closed="PlacesPopup_Closed">
+                        <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="12" Width="420" Margin="0,4,8,8">
+                            <StackPanel>
+                                <TextBlock Text="BESUCHTE ORTE" Style="{StaticResource GroupHead}"/>
+                                <TextBox x:Name="PlacesFilter" Margin="0,8,0,6" TextChanged="PlacesFilter_Changed" ToolTip="Ort oder Bundesland eingeben"/>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <ToggleButton x:Name="SortState" Style="{StaticResource Chip}" Content="Nach Bundesland" IsChecked="True" Click="PlacesSort_Click" Margin="0,0,6,0"/>
+                                    <ToggleButton x:Name="SortRecent" Style="{StaticResource Chip}" Content="Zuletzt" Click="PlacesSort_Click" Margin="0,0,6,0"/>
+                                    <ToggleButton x:Name="SortCount" Style="{StaticResource Chip}" Content="Häufigste" Click="PlacesSort_Click" Margin="0,0,6,0"/>
+                                </WrapPanel>
+                                <ListBox x:Name="PlacesList" Height="300" BorderBrush="{StaticResource Line}" SelectionChanged="PlacesList_SelectionChanged" MouseDoubleClick="PlacesList_DoubleClick"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Padding" Value="6,3"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <TextBlock Text="{Binding HeaderText}" Visibility="{Binding HeaderVis}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
+                                                <DockPanel Visibility="{Binding PlaceVis}">
+                                                    <Ellipse DockPanel.Dock="Left" Width="9" Height="9" Fill="#D32F2F" Margin="0,0,8,0"/>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Foreground="{StaticResource Muted}" FontSize="12" Margin="8,0,0,0"/>
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <DockPanel Margin="0,8,0,0">
+                                    <Button DockPanel.Dock="Right" x:Name="PlacesUseButton" Content="Als Pin übernehmen" Padding="12,3" IsEnabled="False" Click="PlacesUse_Click"
+                                            ToolTip="Setzt den gewählten Ort als Pin (Doppelklick auf die Zeile geht auch)"/>
+                                    <TextBlock x:Name="PlacesInfo" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                    <Button x:Name="ArchiveChip" HorizontalContentAlignment="Left" Padding="12,4" Click="ArchiveChip_Click"
+                            ToolTip="Besuchte Orte aus dem Archiv: Liste öffnen, Ort anspringen oder als Pin übernehmen">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <Ellipse Width="9" Height="9" Fill="#D32F2F" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="ArchiveChipText" Text="Kein Archiv gewählt – hier einrichten" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="  ▾" Foreground="{StaticResource Muted}"/>
+                        </StackPanel>
+                    </Button>
                 </DockPanel>
                 <wv2:WebView2 Grid.Row="2" x:Name="Map"/>
                 <!-- Gewählter Ort (unter der Karte, nicht darüber: WebView2 überdeckt alles darüber) -->

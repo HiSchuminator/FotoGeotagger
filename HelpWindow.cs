@@ -80,6 +80,8 @@ public class HelpWindow : Window
         }),
         ("Karte und Pin", new[]
         {
+            "• Ort zuordnen: Der Button „Zuordnen“ öffnet ein Fenster mit vier Wegen (Pin zuweisen, Ort eines Fotos übertragen, nach Zeit, GPX-Track). Oben stehen die markierten Fotos, der gesetzte Pin und die Zahl der Fotos mit zugeordnetem Ort; „Zuordnung entfernen“ nimmt den zugeordneten Ort wieder weg.",
+            "• Besuchte Orte: Über der Karte zeigt ein Chip das Archiv („Archiv: Name · Fotos · Orte“). Ein Klick öffnet die Liste der Orte, nach Bundesland, Zuletzt oder Häufigste sortiert und mit Suchfeld. Ein Klick auf einen Ort springt die Karte dorthin, Doppelklick oder „Als Pin übernehmen“ setzt ihn als Pin. Die Ortsnamen werden einmal aus dem Internet geholt und gespeichert. Das Menü ⋯ neben dem Chip wählt den Archivordner und liest das Archiv neu ein.",
             "• Farben der Pins: Blau = dein gesetzter Pin (hier landen die Fotos). Rot = besuchte Orte aus dem Archiv (bereits getaggte Fotos). Grün = Fotos im Quellordner, die schon GPS haben.",
             "• Klick auf die Karte setzt den Pin. Den Pin kannst du ziehen, um ihn zu verschieben.",
             "• Foto auf die Karte ziehen: Ein Foto aus der Fotoliste mit gedrückter Maustaste auf die Karte ziehen und loslassen. Der Pin wird genau dort gesetzt, Bundesland und Ort werden ausgefüllt.",

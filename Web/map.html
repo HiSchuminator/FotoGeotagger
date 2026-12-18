@@ -70,6 +70,10 @@
   var archiveIcon = new L.Icon.Default({ className: 'archive-pin' });
 
   // Karte so zoomen, dass alle Orte aus dem Archiv sichtbar sind.
+  window.flyToPlace = function (lat, lon) {
+    map.setView([lat, lon], Math.max(map.getZoom(), 12));
+  };
+
   window.zoomToArchive = function () {
     // Bereich aus Archiv-Orten (rot) und Fotos im Quellordner (grün)
     var b = archiveLayer.getBounds();

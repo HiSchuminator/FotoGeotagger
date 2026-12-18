@@ -148,6 +148,7 @@ public partial class MainWindow : Window
                 _settings.Save();
                 ShowArchive(new List<ArchiveEntry>());
             }
+            UpdateArchiveChip();
             return;
         }
         if (!Directory.Exists(folder))
@@ -214,8 +215,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private List<ArchiveEntry> _archiveEntries = new();
+
     private void ShowArchive(List<ArchiveEntry> entries)
     {
+        _archiveEntries = entries;
+        UpdateArchiveChip();
         if (Map.CoreWebView2 == null) return;
         var json = JsonSerializer.Serialize(new { type = "archive", points = ArchiveIndex.ToPoints(entries) });
         Map.CoreWebView2.PostWebMessageAsJson(json);
@@ -2390,6 +2395,187 @@ public partial class MainWindow : Window
         _settings.WritePlaceText = PlaceTextBox.IsChecked == true;
         _settings.KeepExifDate = KeepDateBox.IsChecked == true;
         _settings.Save();
+    }
+
+
+    // ---------- Zuordnen-Popover ----------
+
+    private void Assign_Click(object sender, RoutedEventArgs e)
+    {
+        int marked = Visible.Count(p => p.IsChecked);
+        int done = Visible.Count(p => p.HasAssigned);
+        AssignInfoMarked.Text = marked == 1 ? "1 Foto markiert" : $"{marked} Fotos markiert";
+        bool pin = _lat.HasValue && _lon.HasValue;
+        AssignInfoPin.Text = pin ? "Pin: " + (string.IsNullOrWhiteSpace(PlaceBox.Text) ? CoordText.Text : PlaceBox.Text) : "Kein Pin gesetzt";
+        AssignInfoDone.Text = done == 1 ? "1 Foto mit zugeordnetem Ort" : $"{done} Fotos mit zugeordnetem Ort";
+        AssignSubPin.Text = pin
+            ? (marked == 1 ? "Pin von der Karte auf das markierte Foto" : $"Pin von der Karte auf die {marked} markierten Fotos")
+            : "Setze zuerst einen Pin auf der Karte.";
+        var sel = PhotoList.SelectedItems.OfType<PhotoItem>().ToList();
+        AssignSubTransfer.Text = sel.Count == 1 && sel[0].EffectiveCoords != null
+            ? $"Ort von „{sel[0].Name}“ auf die markierten Fotos"
+            : "Wähle genau ein Foto mit GPS als Quelle des Ortes (anklicken).";
+        AssignPopup.IsOpen = true;
+    }
+
+    private void AssignCard_Pin(object sender, RoutedEventArgs e) { AssignPopup.IsOpen = false; AssignPin_Click(sender, e); }
+    private void AssignCard_Transfer(object sender, RoutedEventArgs e) { AssignPopup.IsOpen = false; TransferLocation_Click(sender, e); }
+    private void AssignCard_Time(object sender, RoutedEventArgs e) { AssignPopup.IsOpen = false; TimeMatch_Click(sender, e); }
+    private void AssignCard_Gpx(object sender, RoutedEventArgs e) { AssignPopup.IsOpen = false; GpxMatch_Click(sender, e); }
+    private void AssignCard_Clear(object sender, RoutedEventArgs e) { AssignPopup.IsOpen = false; ClearAssigned_Click(sender, e); }
+
+    // ---------- Besuchte Orte: Archiv-Chip und Liste ----------
+
+    private string _placeSort = "State";
+    private List<PlaceRow> _allPlaces = new();
+    private CancellationTokenSource? _placeNamesCts;
+
+    private void UpdateArchiveChip()
+    {
+        string folder = _settings.ArchiveFolder;
+        if (string.IsNullOrWhiteSpace(folder)) { ArchiveChipText.Text = "Kein Archiv gewählt – hier einrichten"; return; }
+        string name = new DirectoryInfo(folder).Name;
+        int photos = _archiveEntries.Count(x => x.G);
+        int places = BuildPlaces(_archiveEntries).Count;
+        ArchiveChipText.Text = _archiveEntries.Count == 0
+            ? $"Archiv: {name} · wird gelesen …"
+            : $"Archiv: {name} · {photos:N0} Fotos · {places:N0} Orte";
+    }
+
+    // Fotos im Umkreis von ca. 5 km zu einem Ort zusammenfassen
+    private static List<PlaceRow> BuildPlaces(IEnumerable<ArchiveEntry> entries) =>
+        entries.Where(x => x.G)
+            .GroupBy(x => ((long)Math.Round(x.La / 0.05), (long)Math.Round(x.Lo / 0.05)))
+            .Select(g =>
+            {
+                double la = g.Average(x => x.La), lo = g.Average(x => x.Lo);
+                var row = new PlaceRow { Lat = Math.Round(la, 5), Lon = Math.Round(lo, 5), Count = g.Count(), LastTicks = g.Max(x => x.T) };
+                if (PlaceNames.TryGet(la, lo, out var st, out var ci)) { row.State = st; row.City = ci; }
+                return row;
+            })
+            .ToList();
+
+    private void ArchiveChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ArchiveFolder)) { ArchiveBrowse_Click(sender, e); return; }
+        _allPlaces = BuildPlaces(_archiveEntries);
+        PlacesFilter.Text = "";
+        RenderPlaces();
+        PlacesPopup.IsOpen = true;
+        PlacesFilter.Focus();
+        _ = ResolvePlaceNamesAsync();
+    }
+
+    private void PlacesPopup_Closed(object? sender, EventArgs e) { _placeNamesCts?.Cancel(); PlaceNames.Save(); }
+
+    private async Task ResolvePlaceNamesAsync()
+    {
+        _placeNamesCts?.Cancel();
+        var cts = _placeNamesCts = new CancellationTokenSource();
+        var open = _allPlaces.Where(p => !p.Resolved).OrderByDescending(p => p.Count).Take(200).ToList();
+        int done = 0;
+        foreach (var p in open)
+        {
+            if (cts.IsCancellationRequested) return;
+            PlacesInfo.Text = $"Ortsnamen werden ermittelt … {done}/{open.Count}";
+            try
+            {
+                var info = await Geocoder.ReverseAsync(p.Lat, p.Lon);
+                if (cts.IsCancellationRequested) return;
+                if (info != null)
+                {
+                    p.State = info.State; p.City = info.City;
+                    PlaceNames.Put(p.Lat, p.Lon, info.State, info.City);
+                }
+            }
+            catch { break; } // kein Netz: Koordinaten bleiben stehen
+            done++;
+            if (done % 10 == 0) RenderPlaces();
+        }
+        if (cts.IsCancellationRequested) return;
+        PlaceNames.Save();
+        RenderPlaces();
+    }
+
+    private void PlacesSort_Click(object sender, RoutedEventArgs e)
+    {
+        _placeSort = sender == SortRecent ? "Recent" : sender == SortCount ? "Count" : "State";
+        SortState.IsChecked = _placeSort == "State";
+        SortRecent.IsChecked = _placeSort == "Recent";
+        SortCount.IsChecked = _placeSort == "Count";
+        RenderPlaces();
+    }
+
+    private void PlacesFilter_Changed(object sender, TextChangedEventArgs e) { if (IsLoaded) RenderPlaces(); }
+
+    private void RenderPlaces()
+    {
+        string f = PlacesFilter.Text.Trim();
+        var src = _allPlaces.Where(p => f.Length == 0
+            || p.Title.Contains(f, StringComparison.CurrentCultureIgnoreCase)
+            || p.State.Contains(f, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        var rows = new List<PlaceRow>();
+        if (_placeSort == "State")
+        {
+            foreach (var g in src.GroupBy(p => p.State.Length > 0 ? p.State : (p.Resolved ? "Ohne Bundesland" : "Wird ermittelt …"))
+                                 .OrderBy(g => g.Key == "Wird ermittelt …" ? 1 : 0).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
+            {
+                rows.Add(new PlaceRow { IsHeader = true, HeaderText = g.Key });
+                rows.AddRange(g.OrderByDescending(p => p.Count));
+            }
+        }
+        else if (_placeSort == "Recent") rows.AddRange(src.OrderByDescending(p => p.LastTicks));
+        else rows.AddRange(src.OrderByDescending(p => p.Count));
+        PlacesList.ItemsSource = rows;
+        if (PlacesInfo.Text.StartsWith("Ortsnamen") == false)
+            PlacesInfo.Text = $"{src.Count} Orte · Klick springt hin, Doppelklick setzt den Pin";
+    }
+
+    private async void PlacesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var row = PlacesList.SelectedItem as PlaceRow;
+        PlacesUseButton.IsEnabled = row is { IsHeader: false };
+        if (row is not { IsHeader: false } || !_mapReady) return;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        await Map.CoreWebView2.ExecuteScriptAsync($"flyToPlace({row.Lat.ToString("R", inv)}, {row.Lon.ToString("R", inv)})");
+    }
+
+    private void PlacesList_DoubleClick(object sender, MouseButtonEventArgs e) => PlacesUse_Click(sender, e);
+
+    private async void PlacesUse_Click(object sender, RoutedEventArgs e)
+    {
+        if (PlacesList.SelectedItem is not PlaceRow { IsHeader: false } row || !_mapReady) return;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        PlacesPopup.IsOpen = false;
+        await Map.CoreWebView2.ExecuteScriptAsync($"useArchivePlace({row.Lat.ToString("R", inv)}, {row.Lon.ToString("R", inv)})");
+    }
+
+    private void ArchiveMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = ArchiveMenuButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var choose = new MenuItem { Header = "Archivordner wählen …" };
+        choose.Click += (_, _) => ArchiveBrowse_Click(sender, e);
+        menu.Items.Add(choose);
+        var rescan = new MenuItem { Header = "Archiv neu einlesen", IsEnabled = !string.IsNullOrWhiteSpace(_settings.ArchiveFolder),
+                                    ToolTip = "Alle Fotos im Archiv komplett neu auslesen" };
+        rescan.Click += (_, _) => ArchiveRescan_Click(sender, e);
+        menu.Items.Add(rescan);
+        if (!string.IsNullOrWhiteSpace(_settings.ArchiveFolder))
+            menu.Items.Add(new MenuItem { Header = _settings.ArchiveFolder.Replace("_", "__"), IsEnabled = false });
+        var recent = ArchiveBox.Items.OfType<string>().Where(x => !string.Equals(x, _settings.ArchiveFolder, StringComparison.OrdinalIgnoreCase)).Take(8).ToList();
+        if (recent.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(new MenuItem { Header = "Zuletzt benutzt", IsEnabled = false });
+            foreach (var r in recent)
+            {
+                var path = r;
+                var it = new MenuItem { Header = path.Replace("_", "__") };
+                it.Click += async (_, _) => { ArchiveBox.Text = path; await RefreshArchiveAsync(false); };
+                menu.Items.Add(it);
+            }
+        }
+        menu.IsOpen = true;
     }
 
     // ---------- Favoriten ----------

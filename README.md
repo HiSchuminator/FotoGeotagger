@@ -129,3 +129,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Button "Datum unbekannt" zur Direktwahl neben "Auf markierte" (v1.24).
 
 - Vorschaufenster ein-/ausklappbar (Button "Vorschau" oder F4), v1.25.
+
+- Zuordnen als Fenster mit vier Karten, Archiv-Chip mit durchsuchbarer Liste der besuchten Orte (v1.26).
