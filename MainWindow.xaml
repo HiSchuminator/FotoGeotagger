@@ -120,10 +120,41 @@
                             <TextBox x:Name="AiStatusText" Margin="0,8,0,0" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"
                                      Text="Noch nicht geprüft. „Beste Variante suchen“ sucht lokal installierte KI (Ollama)."/>
                             <CheckBox x:Name="AiOffBox" Margin="0,8,0,0"><TextBlock Text="KI nicht verwenden (nur Regeln und Hash)" TextWrapping="Wrap"/></CheckBox>
-                            <TextBlock Text="Modell (Ollama, mit Bildverständnis)" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
-                            <ComboBox x:Name="AiModelBox"/>
-                            <TextBlock Text="Ollama-Adresse" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
-                            <TextBox x:Name="AiUrlBox" FontFamily="Consolas"/>
+                            <TextBlock Text="KI-Quelle" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
+                            <ComboBox x:Name="AiProviderBox" SelectionChanged="AiProvider_Changed">
+                                <ComboBoxItem Content="Lokal (Ollama) – Fotos bleiben auf dem Rechner"/>
+                                <ComboBoxItem Content="Google Gemini (online, kostenloses Kontingent)"/>
+                                <ComboBoxItem Content="OpenRouter (online, kostenlose Modelle)"/>
+                                <ComboBoxItem Content="Eigener Endpunkt (online, OpenAI-kompatibel)"/>
+                            </ComboBox>
+                            <StackPanel x:Name="LocalAiPanel">
+                                <TextBlock Text="Modell (Ollama, mit Bildverständnis)" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
+                                <ComboBox x:Name="AiModelBox"/>
+                                <TextBlock Text="Ollama-Adresse" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
+                                <TextBox x:Name="AiUrlBox" FontFamily="Consolas"/>
+                            </StackPanel>
+                            <StackPanel x:Name="OnlineAiPanel" Visibility="Collapsed">
+                                <Border Background="#FFF4E5" BorderBrush="#E8B35C" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,8,0,0">
+                                    <TextBlock x:Name="OnlineHintText" TextWrapping="Wrap" FontSize="12"/>
+                                </Border>
+                                <TextBlock Text="Modell" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
+                                <ComboBox x:Name="OnlineModelBox" IsEditable="True" FontFamily="Consolas"/>
+                                <StackPanel x:Name="CustomUrlPanel">
+                                    <TextBlock Text="Adresse (bis einschließlich /v1)" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
+                                    <TextBox x:Name="CustomUrlBox" FontFamily="Consolas"/>
+                                </StackPanel>
+                                <TextBlock Text="API-Schlüssel" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
+                                <PasswordBox x:Name="AiKeyBox"/>
+                                <TextBlock x:Name="AiKeyState" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                <WrapPanel Margin="0,6,0,0">
+                                    <Button x:Name="AiKeyPageButton" Content="Schlüssel besorgen" Padding="8,2" Margin="0,0,6,4" Click="AiKeyPage_Click"/>
+                                    <Button Content="Modelle laden" Padding="8,2" Margin="0,0,6,4" Click="AiModels_Click"/>
+                                    <Button Content="Schlüssel löschen" Padding="8,2" Margin="0,0,6,4" Click="AiKeyDelete_Click"/>
+                                </WrapPanel>
+                                <CheckBox x:Name="OnlineAskBox" Margin="0,4,0,0"><TextBlock Text="Vor jedem Online-Lauf fragen (empfohlen)" TextWrapping="Wrap"/></CheckBox>
+                                <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}"
+                                           Text="Gesendet werden nur verkleinerte Kopien der Bilder, ohne GPS-Daten, Aufnahmedatum und andere Metadaten, und nur bei Funden, die die Regeln nicht eindeutig entscheiden. Der Schlüssel wird mit deinem Windows-Konto verschlüsselt gespeichert."/>
+                            </StackPanel>
                             <DockPanel Margin="0,10,0,0">
                                 <TextBlock x:Name="SimilarLabel" DockPanel.Dock="Right" Width="44" TextAlignment="Right"/>
                                 <TextBlock DockPanel.Dock="Left" Text="Ähnlichkeit ab" Margin="0,0,8,0"/>
@@ -131,7 +162,7 @@
                             </DockPanel>
                             <CheckBox x:Name="AiVerifyBox" Margin="0,8,0,0"><TextBlock Text="KI prüft Grenzfälle bei ähnlichen Bildern" TextWrapping="Wrap"/></CheckBox>
                             <CheckBox x:Name="AiClassifyBox" Margin="0,6,0,0"><TextBlock Text="KI prüft unsichere Fälle bei wenig wertvollen Bildern" TextWrapping="Wrap"/></CheckBox>
-                            <Button Content="Beste Variante suchen" Margin="0,10,0,0" HorizontalAlignment="Left" Padding="12,3" Click="AiProbe_Click"/>
+                            <Button x:Name="AiProbeButton" Content="Beste Variante suchen" Margin="0,10,0,0" HorizontalAlignment="Left" Padding="12,3" Click="AiProbe_Click"/>
                         </StackPanel>
                         </ScrollViewer>
                     </Border>

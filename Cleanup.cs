@@ -202,7 +202,7 @@ public static class CleanupEngine
 
 public record OllamaModel(string Name, long Size, bool Vision, string ParamSize);
 
-public class OllamaClient
+public class OllamaClient : IVisionChat
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(4) };
     public string BaseUrl { get; }
@@ -324,8 +324,10 @@ public static class AiAdvisor
 // Bewertung einzelner Bilder und Bildpaare über das gewählte Ollama-Modell.
 public class AiJudge
 {
-    private readonly OllamaClient _c; private readonly string _model;
-    public AiJudge(OllamaClient c, string model) { _c = c; _model = model; }
+    private readonly IVisionChat _c; private readonly string _model;
+    public bool Online { get; }
+    public string Label { get; }
+    public AiJudge(IVisionChat c, string model, bool online = false, string label = "") { _c = c; _model = model; Online = online; Label = label; }
 
     public static byte[]? Jpeg(BitmapSource? src, int maxSide = 768)
     {
@@ -382,5 +384,208 @@ public class AiJudge
     {
         int a = s.IndexOf('{'), b = s.LastIndexOf('}');
         return a >= 0 && b > a ? s[a..(b + 1)] : s;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Online-KI (nur auf ausdrücklichen Wunsch): Gemini, OpenRouter, eigener OpenAI-kompatibler Endpunkt
+// ---------------------------------------------------------------------------------------------
+
+public interface IVisionChat
+{
+    Task<string?> ChatAsync(string model, string prompt, IEnumerable<byte[]> images, CancellationToken ct);
+}
+
+public static class Secrets
+{
+    // Windows-Benutzerschlüssel (DPAPI): nur dein Windows-Konto kann den Wert wieder lesen.
+    public static string Protect(string plain) =>
+        Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), null,
+            System.Security.Cryptography.DataProtectionScope.CurrentUser));
+
+    public static string Unprotect(string enc)
+    {
+        try
+        {
+            return Encoding.UTF8.GetString(System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(enc), null,
+                System.Security.Cryptography.DataProtectionScope.CurrentUser));
+        }
+        catch { return ""; }
+    }
+}
+
+public static class OnlineProviders
+{
+    public static readonly string[] Ids = { "local", "gemini", "openrouter", "custom" };
+    public static string Title(string id) => id switch
+    {
+        "gemini" => "Google Gemini (online)",
+        "openrouter" => "OpenRouter (online)",
+        "custom" => "Eigener Endpunkt (online)",
+        _ => "Lokal (Ollama)"
+    };
+    public static string DefaultModel(string id) => id switch
+    {
+        "gemini" => "gemini-2.5-flash",
+        "openrouter" => "google/gemma-4-31b-it:free",
+        _ => ""
+    };
+    public static string KeyPage(string id) => id switch
+    {
+        "gemini" => "https://aistudio.google.com/apikey",
+        "openrouter" => "https://openrouter.ai/keys",
+        _ => ""
+    };
+    public static string Hint(string id) => id switch
+    {
+        "gemini" => "Kostenloses Kontingent mit Tageslimit. Bei kostenlosen Tarifen darf Google die Bilder zur Produktverbesserung nutzen.",
+        "openrouter" => "Modelle mit „:free“ im Namen sind kostenlos (Limits pro Minute und Tag). Anbieter hinter kostenlosen Modellen können Eingaben mitlesen oder speichern.",
+        "custom" => "Beliebiger OpenAI-kompatibler Dienst (z. B. Groq, Together, LM Studio im Netzwerk). Adresse bis einschließlich /v1 eintragen.",
+        _ => ""
+    };
+}
+
+public class OnlineVisionClient : IVisionChat
+{
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(2) };
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static DateTime _last = DateTime.MinValue;
+    private readonly string _provider, _key, _baseUrl;
+    public OnlineVisionClient(string provider, string apiKey, string customUrl)
+    {
+        _provider = provider; _key = apiKey;
+        _baseUrl = provider switch
+        {
+            "openrouter" => "https://openrouter.ai/api/v1",
+            "custom" => customUrl.Trim().TrimEnd('/'),
+            _ => "https://generativelanguage.googleapis.com/v1beta"
+        };
+    }
+
+    public async Task<string?> ChatAsync(string model, string prompt, IEnumerable<byte[]> images, CancellationToken ct)
+    {
+        var imgs = images.ToList();
+        for (int attempt = 1; ; attempt++)
+        {
+            // Freundlich zu kostenlosen Tarifen: höchstens ein Aufruf alle 4 Sekunden
+            await Gate.WaitAsync(ct);
+            try
+            {
+                var wait = TimeSpan.FromSeconds(4) - (DateTime.UtcNow - _last);
+                if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+                using var req = Build(model, prompt, imgs);
+                using var resp = await Http.SendAsync(req, ct);
+                _last = DateTime.UtcNow;
+                string body = await resp.Content.ReadAsStringAsync(ct);
+                if ((int)resp.StatusCode is 429 or 503 && attempt < 4)
+                {
+                    var ra = resp.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(10 * attempt);
+                    await Task.Delay(ra > TimeSpan.FromSeconds(60) ? TimeSpan.FromSeconds(60) : ra, ct);
+                    continue;
+                }
+                if (!resp.IsSuccessStatusCode) throw new HttpRequestException(Describe((int)resp.StatusCode, body));
+                return Extract(body);
+            }
+            finally { Gate.Release(); }
+        }
+    }
+
+    private HttpRequestMessage Build(string model, string prompt, List<byte[]> imgs)
+    {
+        if (_provider == "gemini")
+        {
+            var parts = new List<object> { new { text = prompt } };
+            parts.AddRange(imgs.Select(i => (object)new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(i) } }));
+            var body = new { contents = new[] { new { parts } }, generationConfig = new { temperature = 0, responseMimeType = "application/json" } };
+            var req = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/models/{Uri.EscapeDataString(model)}:generateContent")
+            { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+            req.Headers.Add("x-goog-api-key", _key);   // Schlüssel im Header, nie in der Adresse
+            return req;
+        }
+        var content = new List<object> { new { type = "text", text = prompt } };
+        content.AddRange(imgs.Select(i => (object)new { type = "image_url", image_url = new { url = "data:image/jpeg;base64," + Convert.ToBase64String(i) } }));
+        var oa = new { model, temperature = 0, messages = new[] { new { role = "user", content } } };
+        var r = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/chat/completions")
+        { Content = new StringContent(JsonSerializer.Serialize(oa), Encoding.UTF8, "application/json") };
+        if (_key.Length > 0) r.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _key);
+        return r;
+    }
+
+    private string? Extract(string body)
+    {
+        using var d = JsonDocument.Parse(body);
+        var root = d.RootElement;
+        if (_provider == "gemini")
+        {
+            if (!root.TryGetProperty("candidates", out var c) || c.GetArrayLength() == 0) return null;
+            var sb = new StringBuilder();
+            if (c[0].TryGetProperty("content", out var cc) && cc.TryGetProperty("parts", out var ps))
+                foreach (var p in ps.EnumerateArray()) if (p.TryGetProperty("text", out var t)) sb.Append(t.GetString());
+            return sb.ToString();
+        }
+        if (!root.TryGetProperty("choices", out var ch) || ch.GetArrayLength() == 0) return null;
+        var m = ch[0].GetProperty("message").GetProperty("content");
+        return m.ValueKind == JsonValueKind.String ? m.GetString() : m.ToString();
+    }
+
+    private static string Describe(int status, string body)
+    {
+        string msg = "";
+        try
+        {
+            using var d = JsonDocument.Parse(body);
+            if (d.RootElement.TryGetProperty("error", out var e))
+                msg = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("message", out var m) ? m.GetString() ?? "" : e.ToString();
+        }
+        catch { /* kein JSON */ }
+        string hint = status switch
+        {
+            400 => "Anfrage abgelehnt (Modellname oder Bildformat prüfen)",
+            401 or 403 => "Schlüssel ungültig oder ohne Berechtigung",
+            404 => "Modell oder Adresse nicht gefunden",
+            429 => "Tageslimit oder Minutenlimit erreicht – später erneut versuchen",
+            _ => "Fehler des Dienstes"
+        };
+        if (msg.Length > 160) msg = msg[..160] + " …";
+        return $"{hint} (HTTP {status}){(msg.Length > 0 ? ": " + msg : "")}";
+    }
+
+    // Modelle mit Bildverständnis, die der Dienst anbietet
+    public async Task<List<string>> ListModelsAsync(CancellationToken ct)
+    {
+        var res = new List<string>();
+        string url = _provider == "gemini" ? _baseUrl + "/models?pageSize=200" : _baseUrl + "/models";
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        if (_provider == "gemini") req.Headers.Add("x-goog-api-key", _key);
+        else if (_key.Length > 0) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _key);
+        using var resp = await Http.SendAsync(req, ct);
+        string body = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode) throw new HttpRequestException(Describe((int)resp.StatusCode, body));
+        using var d = JsonDocument.Parse(body);
+        if (_provider == "gemini")
+        {
+            foreach (var m in d.RootElement.GetProperty("models").EnumerateArray())
+            {
+                string n = (m.GetProperty("name").GetString() ?? "").Replace("models/", "");
+                bool gen = m.TryGetProperty("supportedGenerationMethods", out var sg) && sg.EnumerateArray().Any(x => x.GetString() == "generateContent");
+                if (gen && n.StartsWith("gemini") && !n.Contains("embedding") && !n.Contains("tts") && !n.Contains("image")) res.Add(n);
+            }
+        }
+        else
+        {
+            foreach (var m in d.RootElement.GetProperty("data").EnumerateArray())
+            {
+                string id = m.GetProperty("id").GetString() ?? "";
+                if (_provider == "openrouter")
+                {
+                    bool vision = m.TryGetProperty("architecture", out var a) && a.TryGetProperty("input_modalities", out var im) && im.EnumerateArray().Any(x => x.GetString() == "image");
+                    bool free = id.EndsWith(":free");
+                    if (vision && free) res.Add(id);
+                }
+                else res.Add(id);
+            }
+        }
+        res.Sort(StringComparer.OrdinalIgnoreCase);
+        return res;
     }
 }

@@ -134,3 +134,4 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 
 - Auswahl und Datum als Fenster im Stil von Zuordnen (v1.27).
 - Aufraeumen (v1.28): exakte Duplikate (SHA-256), aehnliche Bilder (dHash, Grenzfaelle optional per KI), wenig wertvolle Bilder (Screenshots, Chat-Bilder, Notizfotos: Regeln + KI); Loeschen nur in den Papierkorb (Entf, Protokoll geloescht.log); lokale KI ueber Ollama mit Erkennung des besten Bildmodells und Modellvorschlaegen, Einstellungen unter Optionen > KI-Erkennung. Online-KI ist fuer v1.29 geplant.
+- Online-KI (v1.29, optional): Google Gemini, OpenRouter (kostenlose Vision-Modelle) oder eigener OpenAI-kompatibler Endpunkt; API-Schluessel per DPAPI verschluesselt, Abfrage vor jedem Online-Lauf, nur verkleinerte Bilder ohne Metadaten, Modellliste und Verbindungstest unter Optionen > KI-Erkennung.

@@ -54,6 +54,12 @@ public class AppSettings
     public int SimilarPct { get; set; } = 90;
     public bool AiVerifyDup { get; set; } = true;
     public bool AiClassify { get; set; } = true;
+    // Online-KI (nur auf ausdrücklichen Wunsch): local | gemini | openrouter | custom
+    public string AiProvider { get; set; } = "local";
+    public Dictionary<string, string> OnlineModels { get; set; } = new();
+    public Dictionary<string, string> OnlineKeysEnc { get; set; } = new();   // DPAPI-verschlüsselt, nur für dein Windows-Konto lesbar
+    public string CustomAiUrl { get; set; } = "";
+    public bool OnlineAsk { get; set; } = true;
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
     public List<string>? VideoFormats { get; set; }

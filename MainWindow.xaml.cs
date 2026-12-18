@@ -2489,6 +2489,145 @@ public partial class MainWindow : Window
             : $"{ok} in den Papierkorb verschoben, {failed} konnten nicht gelöscht werden (geöffnet oder schreibgeschützt?).";
     }
 
+
+    // ---------- Online-KI (nur auf Wunsch) ----------
+
+    private string _provShown = "local";
+    private bool _loadingAi;
+    private string _aiLastError = "";
+
+    private static string ProvId(int idx) => idx >= 0 && idx < OnlineProviders.Ids.Length ? OnlineProviders.Ids[idx] : "local";
+    private string OnlineModelOf(string prov) => _settings.OnlineModels.TryGetValue(prov, out var m) && m.Length > 0 ? m : OnlineProviders.DefaultModel(prov);
+    private string OnlineKeyOf(string prov) => _settings.OnlineKeysEnc.TryGetValue(prov, out var e) && e.Length > 0 ? Secrets.Unprotect(e) : "";
+
+    // Übernimmt die Online-Felder des gerade gezeigten Anbieters in die Einstellungen.
+    private void CommitOnlineFields()
+    {
+        string prov = _provShown;
+        if (prov == "local" || OnlineModelBox == null) return;
+        string model = (OnlineModelBox.Text ?? "").Trim();
+        _settings.OnlineModels[prov] = model;
+        if (prov == "custom") _settings.CustomAiUrl = CustomUrlBox.Text.Trim();
+        string typed = AiKeyBox.Password.Trim();
+        if (typed.Length > 0) { _settings.OnlineKeysEnc[prov] = Secrets.Protect(typed); AiKeyBox.Password = ""; }
+        _settings.OnlineAsk = OnlineAskBox.IsChecked == true;
+    }
+
+    private void ShowProvider(string prov)
+    {
+        _provShown = prov;
+        bool online = prov != "local";
+        LocalAiPanel.Visibility = online ? Visibility.Collapsed : Visibility.Visible;
+        OnlineAiPanel.Visibility = online ? Visibility.Visible : Visibility.Collapsed;
+        AiProbeButton.Content = online ? "Verbindung testen" : "Beste Variante suchen";
+        if (!online) return;
+        AiStatusText.Text = "Online-KI gewählt: Bilder werden nur nach deiner Bestätigung und nur verkleinert ohne Metadaten gesendet. „Verbindung testen“ prüft Schlüssel und Modell.";
+        OnlineHintText.Text = "Achtung: Bei dieser Quelle werden Bilder ins Internet gesendet. " + OnlineProviders.Hint(prov);
+        OnlineModelBox.Items.Clear();
+        OnlineModelBox.Text = OnlineModelOf(prov);
+        CustomUrlPanel.Visibility = prov == "custom" ? Visibility.Visible : Visibility.Collapsed;
+        CustomUrlBox.Text = _settings.CustomAiUrl;
+        AiKeyBox.Password = "";
+        AiKeyPageButton.Visibility = OnlineProviders.KeyPage(prov).Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        OnlineAskBox.IsChecked = _settings.OnlineAsk;
+        AiKeyState.Text = OnlineKeyOf(prov).Length > 0
+            ? "Ein Schlüssel ist gespeichert. Feld leer lassen, um ihn zu behalten; neuen Schlüssel eintippen, um ihn zu ersetzen."
+            : "Noch kein Schlüssel gespeichert. Den Schlüssel erstellst du selbst beim Anbieter und fügst ihn hier ein.";
+    }
+
+    private void AiProvider_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingAi || AiProviderBox.SelectedIndex < 0 || OnlineAiPanel == null) return;
+        CommitOnlineFields();
+        ShowProvider(ProvId(AiProviderBox.SelectedIndex));
+    }
+
+    private void AiKeyPage_Click(object sender, RoutedEventArgs e)
+    {
+        string url = OnlineProviders.KeyPage(_provShown);
+        if (url.Length == 0) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch { /* kein Browser */ }
+    }
+
+    private void AiKeyDelete_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.OnlineKeysEnc.Remove(_provShown);
+        AiKeyBox.Password = "";
+        _settings.Save();
+        ShowProvider(_provShown);
+        AiStatusText.Text = "Schlüssel gelöscht.";
+    }
+
+    private OnlineVisionClient? OnlineClient(string prov, out string error)
+    {
+        error = "";
+        string key = OnlineKeyOf(prov);
+        if (key.Length == 0 && prov != "custom") { error = "Kein API-Schlüssel hinterlegt (Optionen → KI-Erkennung)."; return null; }
+        if (prov == "custom" && _settings.CustomAiUrl.Trim().Length == 0) { error = "Keine Adresse für den eigenen Endpunkt eingetragen."; return null; }
+        return new OnlineVisionClient(prov, key, _settings.CustomAiUrl);
+    }
+
+    private async void AiModels_Click(object sender, RoutedEventArgs e)
+    {
+        CommitOnlineFields();
+        var c = OnlineClient(_provShown, out string err);
+        if (c == null) { AiStatusText.Text = err; return; }
+        AiStatusText.Text = "Lade Modellliste …";
+        try
+        {
+            var list = await c.ListModelsAsync(CancellationToken.None);
+            string cur = OnlineModelBox.Text;
+            OnlineModelBox.Items.Clear();
+            foreach (var m in list) OnlineModelBox.Items.Add(m);
+            OnlineModelBox.Text = cur;
+            AiStatusText.Text = $"{list.Count} Modelle mit Bildverständnis gefunden. Wähle eines in der Liste (Pfeil im Feld „Modell“).";
+        }
+        catch (Exception ex) { AiStatusText.Text = "Modellliste nicht abrufbar: " + ex.Message; }
+    }
+
+    private async Task<string> TestOnlineAsync()
+    {
+        CommitOnlineFields();
+        string prov = _provShown;
+        var c = OnlineClient(prov, out string err);
+        if (c == null) return err;
+        string model = OnlineModelOf(prov);
+        if (model.Length == 0) return "Bitte ein Modell eintragen.";
+        // winziges Testbild (kein Foto aus deiner Sammlung)
+        var bmp = BitmapSource.Create(32, 32, 96, 96, PixelFormats.Bgr24, null, Enumerable.Range(0, 32 * 32 * 3).Select(i => (byte)(i % 3 == 2 ? 200 : 40)).ToArray(), 32 * 3);
+        var jpg = AiJudge.Jpeg(bmp, 64);
+        try
+        {
+            string? r = await c.ChatAsync(model, "Antworte ausschließlich mit dem JSON {\"ok\":true}. Das Bild ist nur ein Test.", new[] { jpg! }, CancellationToken.None);
+            return string.IsNullOrWhiteSpace(r) ? "Verbindung steht, aber das Modell hat nicht geantwortet." : $"Verbindung erfolgreich ({OnlineProviders.Title(prov)}, {model}).";
+        }
+        catch (Exception ex) { return "Test fehlgeschlagen: " + ex.Message; }
+    }
+
+    // Fragt vor einem Online-Lauf nach, was gesendet wird. false = nicht senden.
+    private bool ConfirmOnline(string prov, string model, int maxImages)
+    {
+        if (!_settings.OnlineAsk) return true;
+        var r = MessageBox.Show(this,
+            $"Online-KI verwenden?\n\nDienst: {OnlineProviders.Title(prov)}\nModell: {model}\nBis zu {maxImages} verkleinerte Bilder werden ins Internet gesendet.\n\n" +
+            "Gesendet wird nur eine verkleinerte Kopie (höchstens 640 Pixel) ohne GPS, Datum und andere Metadaten. Dateinamen und Ordner werden nicht gesendet.\n" +
+            "Bei kostenlosen Tarifen kann der Anbieter die Bilder speichern oder zur Verbesserung seiner Produkte nutzen.\n\n" +
+            "„Nein“ arbeitet nur mit Regeln und Prüfsummen weiter.",
+            "Bilder online senden?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        return r == MessageBoxResult.Yes;
+    }
+
+    private AiJudge? GetOnlineJudge(int maxImages)
+    {
+        string prov = _settings.AiProvider;
+        var c = OnlineClient(prov, out string err);
+        if (c == null) { _aiLastError = err; return null; }
+        string model = OnlineModelOf(prov);
+        if (model.Length == 0) { _aiLastError = "Kein Modell für die Online-KI eingetragen."; return null; }
+        if (!ConfirmOnline(prov, model, maxImages)) { _aiLastError = "Online-KI nicht freigegeben – nur Regeln und Hash."; return null; }
+        return new AiJudge(c, model, true, OnlineProviders.Title(prov));
+    }
+
     // ---- KI (Ollama): Ersteinsatz-Prüfung und Modellwahl ----
 
     private OllamaModel? ChosenModel()
@@ -2535,9 +2674,11 @@ public partial class MainWindow : Window
         return chosen != null;
     }
 
-    private async Task<AiJudge?> GetJudgeAsync()
+    private async Task<AiJudge?> GetJudgeAsync(int maxImages = 60)
     {
+        _aiLastError = "";
         if (_settings.AiOff) return null;
+        if (_settings.AiProvider != "local") return GetOnlineJudge(maxImages);
         if (!await ProbeAiAsync(false)) return null;
         var m = ChosenModel();
         return m == null || _ollama == null ? null : new AiJudge(_ollama, m.Name);
@@ -2555,6 +2696,10 @@ public partial class MainWindow : Window
 
     private void LoadAiOptions()
     {
+        _loadingAi = true;
+        AiProviderBox.SelectedIndex = Math.Max(0, Array.IndexOf(OnlineProviders.Ids, _settings.AiProvider));
+        _loadingAi = false;
+        ShowProvider(ProvId(AiProviderBox.SelectedIndex));
         AiOffBox.IsChecked = _settings.AiOff;
         AiUrlBox.Text = _settings.OllamaUrl;
         SimilarSlider.Value = Math.Clamp(_settings.SimilarPct, 80, 99);
@@ -2568,6 +2713,8 @@ public partial class MainWindow : Window
     private void SaveAiOptions()
     {
         if (AiOffBox == null || AiUrlBox == null || AiModelBox.Items.Count == 0) return;
+        CommitOnlineFields();
+        _settings.AiProvider = ProvId(AiProviderBox.SelectedIndex);
         _settings.AiOff = AiOffBox.IsChecked == true;
         string url = AiUrlBox.Text.Trim();
         if (url.Length > 0 && url != _settings.OllamaUrl) { _settings.OllamaUrl = url; _aiChecked = false; }
@@ -2585,6 +2732,12 @@ public partial class MainWindow : Window
 
     private async void AiProbe_Click(object sender, RoutedEventArgs e)
     {
+        if (_provShown != "local")
+        {
+            AiStatusText.Text = "Teste Verbindung …";
+            AiStatusText.Text = await TestOnlineAsync();
+            return;
+        }
         AiStatusText.Text = "Prüfe lokale KI …";
         string url = AiUrlBox.Text.Trim();
         if (url.Length > 0) _settings.OllamaUrl = url;
@@ -2599,6 +2752,14 @@ public partial class MainWindow : Window
         CleanInfoAi.Text = _settings.AiOff ? "KI aus" : "KI wird geprüft …";
         CleanPopup.IsOpen = true;
         if (_settings.AiOff) return;
+        if (_settings.AiProvider != "local")
+        {
+            string prov = _settings.AiProvider;
+            CleanInfoAi.Text = OnlineKeyOf(prov).Length > 0 || prov == "custom"
+                ? $"KI: {OnlineProviders.Title(prov)} · {OnlineModelOf(prov)}"
+                : "Online-KI: Schlüssel fehlt – nur Regeln und Hash";
+            return;
+        }
         bool ok = await ProbeAiAsync(false);
         CleanInfoAi.Text = ok ? $"KI: Ollama · {ChosenModel()!.Name}" : "KI nicht verfügbar – nur Regeln und Hash";
         if (!_settings.AiProbed)
@@ -2687,12 +2848,13 @@ public partial class MainWindow : Window
             else if (kind == "similar")
             {
                 StatusText.Text = "Suche ähnliche Bilder …";
-                var judge = _settings.AiVerifyDup ? await GetJudgeAsync() : null;
+                var judge = _settings.AiVerifyDup ? await GetJudgeAsync(120) : null;
+                if (judge == null && _aiLastError.Length > 0) StatusText.Text = _aiLastError;
                 Func<PhotoItem, PhotoItem, Task<bool>>? verify = null;
                 if (judge != null)
                     verify = async (a, b) =>
                     {
-                        var ja = AiJudge.Jpeg(LoadImage(a.Path, 768)); var jb = AiJudge.Jpeg(LoadImage(b.Path, 768));
+                        var ja = AiJudge.Jpeg(LoadImage(a.Path, 640), 640); var jb = AiJudge.Jpeg(LoadImage(b.Path, 640), 640);
                         return ja != null && jb != null && await judge.SameMotifAsync(ja, jb, ct);
                     };
                 int pct = _settings.SimilarPct;
@@ -2718,7 +2880,8 @@ public partial class MainWindow : Window
             else
             {
                 StatusText.Text = "Bewerte Bilder …";
-                var judge = _settings.AiClassify ? await GetJudgeAsync() : null;
+                var judge = _settings.AiClassify ? await GetJudgeAsync(150) : null;
+                if (judge == null && _aiLastError.Length > 0) StatusText.Text = _aiLastError;
                 hits = await Task.Run(async () =>
                 {
                     var res = new List<CleanHit>();
@@ -2740,11 +2903,11 @@ public partial class MainWindow : Window
                         {
                             ct.ThrowIfCancellationRequested();
                             ((IProgress<string>)prog).Report($"KI bewertet unsichere Fälle … {++k}/{uncertain.Count}");
-                            var jpg = AiJudge.Jpeg(p.Thumb, 768);
+                            var jpg = AiJudge.Jpeg(LoadImage(p.Path, 640) ?? p.Thumb, 640);
                             if (jpg == null) continue;
                             try { if (await judge.ClassifyAsync(jpg, ct) is { } r) aiResults[p] = r; }
                             catch (OperationCanceledException) { throw; }
-                            catch { break; } // KI nicht mehr erreichbar: mit den Regeln weitermachen
+                            catch (Exception ex) { _aiLastError = ex.Message; break; } // KI nicht erreichbar: mit den Regeln weitermachen
                         }
                     }
                     foreach (var (p, r) in rated)
@@ -2798,7 +2961,7 @@ public partial class MainWindow : Window
         CollectionViewSource.GetDefaultView(_photos).Refresh();
         UpdateCount();
         UpdateExample();
-        StatusText.Text = $"{hits.Count} Fotos gefunden, {marked} davon zum Löschen vorgeschlagen und markiert. Prüfe die Liste, ein Klick auf das Häkchen nimmt ein Foto heraus. Dann „Papierkorb“.";
+        StatusText.Text = $"{hits.Count} Fotos gefunden, {marked} davon zum Löschen vorgeschlagen und markiert. Prüfe die Liste, ein Klick auf das Häkchen nimmt ein Foto heraus. Dann „Papierkorb“." + (_aiLastError.Length > 0 ? "  Hinweis zur KI: " + _aiLastError : "");
     }
 
     // ---------- Auswahl- und Datum-Popover ----------
