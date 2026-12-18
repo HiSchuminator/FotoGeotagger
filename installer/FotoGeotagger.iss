@@ -6,7 +6,7 @@
 #ifndef PublishDir
 #define PublishDir "..\publish"
 #endif
-#define AppVersion "1.35"
+#define AppVersion "1.36"
 #define AppExe "FotoGeotagger.exe"
 
 [Setup]

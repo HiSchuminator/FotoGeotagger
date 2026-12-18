@@ -38,6 +38,7 @@ public partial class MainWindow : Window
             Title = "Foto-Geotagger " + v;
         }
         RestoreUiState();
+        if (_settings.NewUi) ApplyModernLayout();
         Closing += (_, _) => SaveUiState();
         CollectionViewSource.GetDefaultView(_photos).Filter = o => o is PhotoItem p && IsVisible(p);
         Loaded += async (_, _) =>
@@ -100,7 +101,7 @@ public partial class MainWindow : Window
         s.WinMaximized = WindowState == WindowState.Maximized;
         var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (b.Width > 0 && b.Height > 0) { s.WinLeft = b.Left; s.WinTop = b.Top; s.WinWidth = b.Width; s.WinHeight = b.Height; }
-        s.ColList = BodyGrid.ColumnDefinitions[0].ActualWidth;
+        s.ColList = _modern && _mode != UiMode.Orte ? _orteWidth : BodyGrid.ColumnDefinitions[0].ActualWidth;
         s.DetailHeight = _previewOpen ? DetailRow.ActualHeight : _lastDetailHeight;
         s.PreviewOpen = _previewOpen;
         s.Save();
@@ -629,7 +630,25 @@ public partial class MainWindow : Window
         // Klick auf den Button, während das Fenster offen war, schließt es nur (StaysOpen=False schließt es schon beim Mausdruck).
         if ((DateTime.Now - _optionsClosedAt).TotalMilliseconds < 250) return;
         LoadAiOptions();
+        UseCacheBox.IsChecked = _settings.UseCache;
+        NewUiBox.IsChecked = _settings.NewUi;
+        ShowCacheSize();
         OptionsPopup.IsOpen = true;
+    }
+
+    private void ShowCacheSize()
+    {
+        long b = PhotoCache.SizeBytes();
+        CacheSizeText.Text = b <= 0 ? "leer" : (b >= 1048576 ? $"{b / 1048576.0:0.#} MB belegt" : $"{b / 1024.0:0} KB belegt");
+    }
+
+    private void UseCache_Click(object sender, RoutedEventArgs e) => _settings.UseCache = UseCacheBox.IsChecked == true;
+
+    private void ClearCache_Click(object sender, RoutedEventArgs e)
+    {
+        PhotoCache.Clear();
+        ShowCacheSize();
+        StatusText.Text = "Zwischenspeicher geleert. Beim nächsten Laden werden alle Fotos neu gelesen.";
     }
 
     private void OptionsPopup_Closed(object? sender, EventArgs e) { _optionsClosedAt = DateTime.Now; SaveAiOptions(); }
@@ -658,7 +677,7 @@ public partial class MainWindow : Window
         var vis = Visible.ToList();
         int n = vis.Count(p => p.IsChecked);
         if (!_applyBusy) ApplyButton.IsEnabled = n > 0;
-        if (TrashButton != null) { TrashButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed; TrashButton.Content = $"Papierkorb ({n})"; }
+        if (TrashButton != null) { TrashButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed; TrashButton.Content = $"Löschen ({n})"; }
         bool hasPlace = _lat.HasValue || vis.Any(p => p.IsChecked && p.HasAssigned);
         bool overwrite = OverwriteBox.IsChecked == true;
 
@@ -1026,8 +1045,11 @@ public partial class MainWindow : Window
         if (oc == Picker.Outcome.Chosen) TargetBox.Text = path;
     }
 
+    private int _loadGen;
+
     private async Task LoadPhotosAsync(string folder)
     {
+        int gen = ++_loadGen;   // ein neuerer Ladevorgang macht einen laufenden ungültig
         _photos.Clear();
         StatusText.Text = "Fotos werden gelesen …";
 
@@ -1040,14 +1062,17 @@ public partial class MainWindow : Window
             string t = NormalizePath(TargetBox.Text).TrimEnd('\\', '/');
             if (t.Length > 0 && t.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) skip = t;
         }
-        var files = await Task.Run(() =>
+        // Größe und Änderungszeit kommen schon aus der Ordnerliste (ein Netzwerkaufruf für viele Dateien).
+        var infos = await Task.Run(() =>
             new DirectoryInfo(folder)
                 .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = subs, IgnoreInaccessible = true })
-                .Select(f => f.FullName)
-                .Where(ImageFormats.IsSupported)
-                .Where(f => skip.Length == 0 || !f.StartsWith(skip + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .Where(f => ImageFormats.IsSupported(f.FullName))
+                .Where(f => skip.Length == 0 || !f.FullName.StartsWith(skip + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                .Select(f => (Path: f.FullName, Len: f.Length, T: f.LastWriteTimeUtc.Ticks))
+                .OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase)
                 .ToList());
+        var files = infos.Select(x => x.Path).ToList();
+        var cache = _settings.UseCache ? new PhotoCacheSession(root, subs) : null;
 
         Progress.Maximum = Math.Max(1, files.Count);
         Progress.Value = 0;
@@ -1063,11 +1088,22 @@ public partial class MainWindow : Window
                 var f = files[i];
                 try
                 {
-                var (date, hasGps, hasExifDate) = ExifHelper.Read(f);
+                DateTime date; bool hasGps, hasExifDate; double? pLat = null, pLon = null; BitmapSource? thumb;
+                long xt = cache != null ? PhotoCache.XmpTicks(f) : 0;
+                if (cache != null && cache.TryGet(f, infos[i].Len, infos[i].T, xt, out var ce, out thumb))
+                {
+                    date = new DateTime(ce.D); hasGps = ce.HG; hasExifDate = ce.HE;
+                    if (hasGps) { pLat = ce.La; pLon = ce.Lo; }
+                }
+                else
+                {
+                    (date, hasGps, hasExifDate) = ExifHelper.Read(f);
+                    if (hasGps && ExifHelper.TryGetCoords(f, out double la, out double lo)) { pLat = la; pLon = lo; }
+                    thumb = LoadThumb(f);
+                    cache?.Put(new CacheEntry { P = f, S = infos[i].Len, T = infos[i].T, X = xt, D = date.Ticks, HG = hasGps, HE = hasExifDate, La = pLat ?? 0, Lo = pLon ?? 0 }, thumb);
+                }
                 // Ohne Aufnahmedatum im Foto: zuletzt benutztes Datum, sonst Dateidatum.
                 DateTime taken = hasExifDate ? date : (lastDate ?? date);
-                double? pLat = null, pLon = null;
-                if (hasGps && ExifHelper.TryGetCoords(f, out double la, out double lo)) { pLat = la; pLon = lo; }
                 arr[i] = new PhotoItem
                 {
                     Lat = pLat,
@@ -1077,7 +1113,7 @@ public partial class MainWindow : Window
                     DateTaken = taken,
                     HasExifDate = hasExifDate,
                     HasGps = hasGps,
-                    Thumb = LoadThumb(f),
+                    Thumb = thumb,
                     Status = hasGps ? "GPS vorhanden" : "kein GPS",
                     StatusBrush = hasGps ? Brushes.SeaGreen : Brushes.Gray
                 };
@@ -1087,6 +1123,7 @@ public partial class MainWindow : Window
                 if (n % 5 == 0 || n == files.Count)
                     Dispatcher.BeginInvoke(() =>
                     {
+                        if (gen != _loadGen) return;
                         Progress.Value = n;
                         StatusText.Text = $"Fotos werden gelesen … {n} / {files.Count}";
                     });
@@ -1094,7 +1131,9 @@ public partial class MainWindow : Window
             return arr.Where(x => x != null).Select(x => x!).ToList();
         });
 
+        if (gen != _loadGen) return;
         foreach (var p in loaded) _photos.Add(p);
+        if (cache != null) _ = Task.Run(cache.Save);
         if (_photos.Count > 0) PhotoList.SelectedIndex = 0;
         Progress.Value = 0;
         UpdateCount();
@@ -2964,7 +3003,7 @@ public partial class MainWindow : Window
         CollectionViewSource.GetDefaultView(_photos).Refresh();
         UpdateCount();
         UpdateExample();
-        StatusText.Text = $"{hits.Count} Fotos gefunden, {marked} davon zum Löschen vorgeschlagen und markiert. Prüfe die Liste, ein Klick auf das Häkchen nimmt ein Foto heraus. Dann „Papierkorb“." + (_aiLastError.Length > 0 ? "  Hinweis zur KI: " + _aiLastError : "");
+        StatusText.Text = $"{hits.Count} Fotos gefunden, {marked} davon zum Löschen vorgeschlagen und markiert. Prüfe die Liste, ein Klick auf das Häkchen nimmt ein Foto heraus. Dann „Löschen“." + (_aiLastError.Length > 0 ? "  Hinweis zur KI: " + _aiLastError : "");
     }
 
     // ---------- Auswahl- und Datum-Popover ----------

@@ -46,8 +46,15 @@ public static class CleanupEngine
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    using var fs = new FileStream(p.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
-                    string h = Convert.ToHexString(SHA256.HashData(fs));
+                    var fi = new FileInfo(p.Path);
+                    long ticks = fi.LastWriteTimeUtc.Ticks;
+                    string? h = PhotoCache.GetHash(p.Path, fi.Length, ticks);
+                    if (h == null)
+                    {
+                        using var fs = new FileStream(p.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
+                        h = Convert.ToHexString(SHA256.HashData(fs));
+                        PhotoCache.PutHash(p.Path, fi.Length, ticks, h);
+                    }
                     if (!byHash.TryGetValue(h, out var l)) byHash[h] = l = new();
                     l.Add(p);
                 }
@@ -56,6 +63,7 @@ public static class CleanupEngine
             }
             result.AddRange(byHash.Values.Where(l => l.Count > 1));
         }
+        PhotoCache.SaveHashes();
         return result;
     }
 

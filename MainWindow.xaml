@@ -88,7 +88,12 @@
                     <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="14" Width="400" Margin="0,4,8,8">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="760">
                         <StackPanel>
-                            <TextBlock Text="BEIM SCHREIBEN" Style="{StaticResource GroupHead}"/>
+                            <TextBlock Text="OBERFLÄCHE (VORSCHAU)" Style="{StaticResource GroupHead}"/>
+                            <CheckBox x:Name="NewUiBox" Margin="0,8,0,0" Click="NewUi_Click"
+                                      ToolTip="Neue Anordnung mit den Ansichten Orte setzen, Aufräumen und Meine Orte, Detailleiste rechts und Befehlssuche (Strg K). Die Funktionen sind dieselben. Wirkt nach einem Neustart; hier lässt sich jederzeit zurückschalten.">
+                                <TextBlock Text="Neue Oberfläche verwenden (Neustart nötig)" TextWrapping="Wrap"/>
+                            </CheckBox>
+                            <TextBlock Text="BEIM SCHREIBEN" Style="{StaticResource GroupHead}" Margin="0,14,0,0"/>
                             <CheckBox x:Name="PlaceTextBox" Margin="0,8,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
                                       ToolTip="Schreibt Stadt, Bundesland und Land zusätzlich als Beschriftung und Stichwörter in JPG-Fotos (IPTC). So findest du die Fotos in Windows, Lightroom oder Google Fotos auch über den Ortsnamen.">
                                 <TextBlock Text="Ortsnamen als Stichwörter ins Foto schreiben (JPG)" TextWrapping="Wrap"/>
@@ -116,6 +121,15 @@
                                 <Run Text="Beispiel:" FontWeight="SemiBold" Foreground="{StaticResource Muted}"/>
                                 <Run x:Name="ExampleRun" Foreground="{StaticResource Muted}"/>
                             </TextBlock>
+                            <TextBlock Text="ZWISCHENSPEICHER (NAS, NETZLAUFWERKE)" Style="{StaticResource GroupHead}" Margin="0,14,0,0"/>
+                            <CheckBox x:Name="UseCacheBox" Margin="0,8,0,0" Click="UseCache_Click"
+                                      ToolTip="Merkt sich Aufnahmedatum, GPS und Vorschaubild jedes Fotos und Prüfsummen für die Duplikatsuche. Beim nächsten Laden werden nur neue oder geänderte Fotos gelesen. Die Fotos selbst werden nie verändert.">
+                                <TextBlock Text="Metadaten und Vorschaubilder zwischenspeichern" TextWrapping="Wrap"/>
+                            </CheckBox>
+                            <DockPanel Margin="0,6,0,0">
+                                <Button Content="Zwischenspeicher leeren" Padding="8,2" DockPanel.Dock="Left" Click="ClearCache_Click"/>
+                                <TextBlock x:Name="CacheSizeText" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                            </DockPanel>
                             <TextBlock Text="KI-ERKENNUNG (AUFRÄUMEN)" Style="{StaticResource GroupHead}" Margin="0,14,0,0"/>
                             <TextBox x:Name="AiStatusText" Margin="0,8,0,0" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"
                                      Text="Noch nicht geprüft. „Beste Variante suchen“ sucht lokal installierte KI (Ollama)."/>
@@ -395,7 +409,7 @@
                                 </StackPanel>
                             </Border>
                         </Popup>
-                        <Button DockPanel.Dock="Right" x:Name="TrashButton" Content="Papierkorb" Visibility="Collapsed" Padding="12,3" Margin="8,0,0,0" Foreground="#A32D2D" Click="Trash_Click"
+                        <Button DockPanel.Dock="Right" x:Name="TrashButton" Content="Löschen" Visibility="Collapsed" Padding="12,3" Margin="8,0,0,0" Foreground="#A32D2D" Click="Trash_Click"
                                 ToolTip="Markierte Fotos in den Windows-Papierkorb verschieben (Entf-Taste). Dort lassen sie sich wiederherstellen."/>
                         <Button DockPanel.Dock="Right" x:Name="PreviewToggle" Content="Vorschau ▾" Padding="12,3" Margin="8,0,0,0" Click="PreviewToggle_Click"
                                 ToolTip="Vorschaufenster unter der Liste ein- oder ausklappen (F4), um mehr Platz für die Fotoliste zu bekommen"/>

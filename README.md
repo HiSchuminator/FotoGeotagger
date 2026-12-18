@@ -141,3 +141,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Auswahldialoge im Hilfsprozess (v1.33): Quell-, Ziel-, Archivordner und Fotoauswahl laufen in einem eigenen Prozess, damit ein Absturz einer Windows-Kontextmenue-Erweiterung (z. B. Netzlaufwerk) nicht die App beendet.
 - Anwenden-Button (v1.34): nur aktiv, wenn mindestens ein Foto markiert ist.
 - Aehnliche Bilder (v1.35): die beste Fassung bleibt immer (Aufloesung, Schaerfe, Dateigroesse, GPS, Datum); nur eindeutig schlechtere Bilder werden zum Loeschen vorgeschlagen, gleichwertige und solche mit exklusiven GPS-Daten nur angezeigt.
+- Zwischenspeicher (v1.36): Metadaten, Vorschaubilder und Pruefsummen werden lokal gemerkt, damit das erneute Laden von NAS/Netzlaufwerken schnell geht; Schalter und Leeren unter Optionen.
+- Neue Oberflaeche als Vorschau (v1.36): Optionen > Oberflaeche; Ansichten Orte setzen / Aufraeumen / Meine Orte, Detailleiste rechts, Befehlssuche Strg K; Neustart noetig, alte Oberflaeche bleibt Standard.

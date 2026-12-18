@@ -16,6 +16,13 @@ public class AppSettings
     public string ArchiveFolder { get; set; } = "";
     // Fotos aus Unterordnern des Quellordners mit auflisten
     public bool IncludeSubfolders { get; set; } = true;
+    // Metadaten und Vorschaubilder zwischenspeichern (schnelleres Laden von NAS/Netzlaufwerken)
+    public bool UseCache { get; set; } = true;
+    // Neue Oberfläche (Vorschau); gilt nach einem Neustart
+    public bool NewUi { get; set; } = false;
+    // Detailleiste der neuen Oberfläche: Breite und eingeklappt
+    public double SideWidth { get; set; } = 310;
+    public bool SideCollapsed { get; set; } = false;
     public DateTime? LastDate { get; set; }
     // Zuletzt benutzte Aufnahmedaten mit Uhrzeit (neueste zuerst, höchstens 10)
     public List<DateTime> DateHistory { get; set; } = new();
