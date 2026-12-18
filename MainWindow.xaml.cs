@@ -25,6 +25,7 @@ public partial class MainWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == System.Windows.Input.Key.F1) { e.Handled = true; new HelpWindow(this).ShowDialog(); }
+            if (e.Key == System.Windows.Input.Key.F4) { e.Handled = true; SetPreviewOpen(!_previewOpen); }
         };
         PhotoList.ItemsSource = _photos;
         InitFormats();
@@ -67,7 +68,8 @@ public partial class MainWindow : Window
         WindowState = s.WinMaximized ? WindowState.Maximized : WindowState.Normal;
 
         if (s.ColList is double c0 && c0 >= 460 && c0 <= 1300) BodyGrid.ColumnDefinitions[0].Width = new GridLength(c0);
-        if (s.DetailHeight is double dh && dh >= 110 && dh <= 900) DetailRow.Height = new GridLength(dh);
+        if (s.DetailHeight is double dh && dh >= 110 && dh <= 900) { DetailRow.Height = new GridLength(dh); _lastDetailHeight = dh; }
+        SetPreviewOpen(s.PreviewOpen);
 
         if (!string.IsNullOrWhiteSpace(s.NamePattern)) PatternBox.Text = s.NamePattern;
         if (!string.IsNullOrWhiteSpace(s.FolderPattern)) FolderBox.Text = s.FolderPattern;
@@ -99,7 +101,8 @@ public partial class MainWindow : Window
         var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (b.Width > 0 && b.Height > 0) { s.WinLeft = b.Left; s.WinTop = b.Top; s.WinWidth = b.Width; s.WinHeight = b.Height; }
         s.ColList = BodyGrid.ColumnDefinitions[0].ActualWidth;
-        s.DetailHeight = DetailRow.ActualHeight;
+        s.DetailHeight = _previewOpen ? DetailRow.ActualHeight : _lastDetailHeight;
+        s.PreviewOpen = _previewOpen;
         s.Save();
     }
     private readonly TaskCompletionSource _mapReadyTcs = new();
@@ -2452,6 +2455,22 @@ public partial class MainWindow : Window
         }
         menu.IsOpen = true;
     }
+
+    // Vorschaufenster unter der Fotoliste ein-/ausklappen
+    private bool _previewOpen = true;
+    private double _lastDetailHeight = 190;
+
+    private void SetPreviewOpen(bool open)
+    {
+        if (!open && _previewOpen && DetailRow.ActualHeight >= 110) _lastDetailHeight = DetailRow.ActualHeight;
+        _previewOpen = open;
+        DetailRow.MinHeight = open ? 110 : 0;
+        DetailRow.Height = new GridLength(open ? _lastDetailHeight : 0);
+        DetailSplitter.Visibility = DetailPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        PreviewToggle.Content = open ? "Vorschau ▾" : "Vorschau ▸";
+    }
+
+    private void PreviewToggle_Click(object sender, RoutedEventArgs e) => SetPreviewOpen(!_previewOpen);
 
     private void Overwrite_Changed(object sender, RoutedEventArgs e)
     {

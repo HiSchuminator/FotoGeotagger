@@ -45,6 +45,7 @@ public class AppSettings
     public double? ColLeft { get; set; }
     public double? ColList { get; set; }
     public double? DetailHeight { get; set; }
+    public bool PreviewOpen { get; set; } = true;
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
     public List<string>? VideoFormats { get; set; }

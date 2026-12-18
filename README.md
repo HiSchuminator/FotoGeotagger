@@ -127,3 +127,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Quell- und Zielordner untereinander im linken Panel, Zielzeile bei Ueberschreiben ausgegraut (v1.23).
 
 - Button "Datum unbekannt" zur Direktwahl neben "Auf markierte" (v1.24).
+
+- Vorschaufenster ein-/ausklappbar (Button "Vorschau" oder F4), v1.25.

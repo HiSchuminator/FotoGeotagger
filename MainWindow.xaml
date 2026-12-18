@@ -249,6 +249,8 @@
                     </WrapPanel>
 
                     <DockPanel Grid.Row="3" Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" x:Name="PreviewToggle" Content="Vorschau ▾" Padding="12,3" Margin="8,0,0,0" Click="PreviewToggle_Click"
+                                ToolTip="Vorschaufenster unter der Liste ein- oder ausklappen (F4), um mehr Platz für die Fotoliste zu bekommen"/>
                         <Button DockPanel.Dock="Right" x:Name="ViewButton" Content="Anzeigen ▾" Padding="12,3" Margin="8,0,0,0" Click="ViewButton_Click"
                                 ToolTip="Ansicht der Fotoliste wie im Windows-Explorer: Symbolgrößen, Liste, Details, Kacheln, Inhalt (auch Strg + Mausrad)"/>
                         <TextBlock x:Name="CountText" Text="Fotos (0)" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
@@ -283,9 +285,9 @@
                 </ListBox>
 
                     <!-- Foto-Detail: Vorschau des gewählten Fotos (Doppelklick öffnet es groß) -->
-                    <GridSplitter Grid.Row="5" Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                    <GridSplitter x:Name="DetailSplitter" Grid.Row="5" Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
                                   ToolTip="Ziehen, um die Vorschau größer oder kleiner zu machen"/>
-                    <Border Grid.Row="6" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
+                    <Border x:Name="DetailPanel" Grid.Row="6" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="260"/>
