@@ -139,3 +139,4 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Restzeit-Anzeige (v1.31): bei der KI-Pruefung zeigt die Statuszeile Anzahl, Prozent und geschaetzte Restzeit.
 - Splashscreen mittig (v1.32): DPI-Manifest (PerMonitorV2), damit das Startbild auf skalierten Monitoren genau mittig erscheint.
 - Auswahldialoge im Hilfsprozess (v1.33): Quell-, Ziel-, Archivordner und Fotoauswahl laufen in einem eigenen Prozess, damit ein Absturz einer Windows-Kontextmenue-Erweiterung (z. B. Netzlaufwerk) nicht die App beendet.
+- Anwenden-Button (v1.34): nur aktiv, wenn mindestens ein Foto markiert ist.

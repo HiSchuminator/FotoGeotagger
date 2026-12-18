@@ -648,11 +648,16 @@ public partial class MainWindow : Window
     private void MenuSelectNone_Click(object sender, RoutedEventArgs e) => SelectNone_Click(sender, null!);
 
     // Schrittleiste oben und Zusammenfassung unten.
+    // Der Button „Anwenden“ ist nur aktiv, wenn mindestens ein Foto markiert ist (und gerade nichts geschrieben wird).
+    private bool _applyBusy;
+    private void ApplyDone() { _applyBusy = false; ApplyButton.IsEnabled = Visible.Any(p => p.IsChecked); }
+
     private void UpdateSummaryAndSteps()
     {
         if (SummaryText == null || Step1 == null) return;
         var vis = Visible.ToList();
         int n = vis.Count(p => p.IsChecked);
+        if (!_applyBusy) ApplyButton.IsEnabled = n > 0;
         if (TrashButton != null) { TrashButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed; TrashButton.Content = $"Papierkorb ({n})"; }
         bool hasPlace = _lat.HasValue || vis.Any(p => p.IsChecked && p.HasAssigned);
         bool overwrite = OverwriteBox.IsChecked == true;
@@ -1900,7 +1905,7 @@ public partial class MainWindow : Window
         foreach (var k in overwrite ? new[] { "Pattern", "State", "Place" } : new[] { "Target", "Pattern", "State", "Place" })
             RememberHistory(k);
 
-        ApplyButton.IsEnabled = false;
+        _applyBusy = true; ApplyButton.IsEnabled = false;
         StatusText.Text = "Vorschau wird erstellt …";
 
         List<PlanItem> plan;
@@ -1911,7 +1916,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "Vorschau nicht möglich: " + ex.Message;
-            ApplyButton.IsEnabled = true;
+            ApplyDone();
             return;
         }
 
@@ -1973,7 +1978,7 @@ public partial class MainWindow : Window
         if (planWin.ShowDialog() != true)
         {
             StatusText.Text = "Abgebrochen. Es wurde nichts geschrieben.";
-            ApplyButton.IsEnabled = true;
+            ApplyDone();
             return;
         }
         if (planWin.SkipDuplicates && dupCount > 0)
@@ -1982,7 +1987,7 @@ public partial class MainWindow : Window
             if (plan.Count == 0)
             {
                 StatusText.Text = "Alle gewählten Fotos sind mögliche Duplikate und wurden übersprungen. Es wurde nichts geschrieben.";
-                ApplyButton.IsEnabled = true;
+                ApplyDone();
                 return;
             }
         }
@@ -1996,7 +2001,7 @@ public partial class MainWindow : Window
             if (sure != MessageBoxResult.Yes)
             {
                 StatusText.Text = "Abgebrochen. Es wurde nichts geschrieben.";
-                ApplyButton.IsEnabled = true;
+                ApplyDone();
                 return;
             }
         }
@@ -2111,7 +2116,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "Zielordner nicht nutzbar: " + ex.Message;
-            ApplyButton.IsEnabled = true;
+            ApplyDone();
             return;
         }
 
@@ -2123,7 +2128,7 @@ public partial class MainWindow : Window
             StatusText.Text = failed == 0
                 ? $"{ok} Originalfotos getaggt{(RenameBox.IsChecked == true ? " und umbenannt" : "")}."
                 : $"{ok} Originalfotos getaggt, {failed} mit Fehler (diese blieben unverändert).";
-            ApplyButton.IsEnabled = true;
+            ApplyDone();
             return;
         }
 
@@ -2134,7 +2139,7 @@ public partial class MainWindow : Window
         StatusText.Text = failed == 0
             ? $"{ok} Fotos getaggt und in {target} gespeichert. Die Originale blieben unverändert."
             : $"{ok} Fotos getaggt, {failed} mit Fehler.";
-        ApplyButton.IsEnabled = true;
+        ApplyDone();
     }
 
     // ---------- Ansicht der Fotoliste (wie im Windows-Explorer) ----------
