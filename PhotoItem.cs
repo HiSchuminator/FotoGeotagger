@@ -64,6 +64,16 @@ public class PhotoItem : INotifyPropertyChanged
     private static readonly Brush GpsOrange = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0x8A, 0x00)));
     private static Brush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
 
+    // Ergebnis des Aufräumens (Duplikat, Screenshot, Chat-Bild …)
+    private string _cleanTag = "";
+    private Brush _cleanBrush = Brushes.Gray;
+    public string CleanTag { get => _cleanTag; set { _cleanTag = value; OnChanged(nameof(CleanTag)); OnChanged(nameof(CleanVis)); } }
+    public Brush CleanBrush { get => _cleanBrush; set { _cleanBrush = value; OnChanged(nameof(CleanBrush)); } }
+    public string CleanReason { get; set; } = "";
+    public int CleanGroup { get; set; }
+    public int CleanRank { get; set; }
+    public Visibility CleanVis => _cleanTag.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
     public bool IsChecked
     {
         get => _isChecked;

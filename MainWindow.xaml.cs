@@ -496,7 +496,7 @@ public partial class MainWindow : Window
 
     private bool IsVisible(PhotoItem p) =>
         ImageFormats.GroupOf(p.Path) is string g && _enabledFormats.Contains(g) && (g != "Video" || VideoExtEnabled(p.Path)) && (!_noGpsOnly || (!p.HasGps && !p.Done))
-        && (!_unknownDateOnly || IsUnknownDate(p));
+        && (!_unknownDateOnly || IsUnknownDate(p)) && (!_cleanOnly || p.CleanTag.Length > 0);
 
     private void UnknownDate_Click(object sender, RoutedEventArgs e)
     {
@@ -629,10 +629,11 @@ public partial class MainWindow : Window
     {
         // Klick auf den Button, während das Fenster offen war, schließt es nur (StaysOpen=False schließt es schon beim Mausdruck).
         if ((DateTime.Now - _optionsClosedAt).TotalMilliseconds < 250) return;
+        LoadAiOptions();
         OptionsPopup.IsOpen = true;
     }
 
-    private void OptionsPopup_Closed(object? sender, EventArgs e) => _optionsClosedAt = DateTime.Now;
+    private void OptionsPopup_Closed(object? sender, EventArgs e) { _optionsClosedAt = DateTime.Now; SaveAiOptions(); }
 
     private void OpenMenu_Click(object sender, RoutedEventArgs e)
     {
@@ -653,6 +654,7 @@ public partial class MainWindow : Window
         if (SummaryText == null || Step1 == null) return;
         var vis = Visible.ToList();
         int n = vis.Count(p => p.IsChecked);
+        if (TrashButton != null) { TrashButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed; TrashButton.Content = $"Papierkorb ({n})"; }
         bool hasPlace = _lat.HasValue || vis.Any(p => p.IsChecked && p.HasAssigned);
         bool overwrite = OverwriteBox.IsChecked == true;
 
@@ -1450,6 +1452,7 @@ public partial class MainWindow : Window
 
     private void PhotoList_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Delete) { e.Handled = true; TrashPhotos(); return; }
         if (e.Key != Key.Space) return;
         var sel = PhotoList.SelectedItems.OfType<PhotoItem>().ToList();
         if (sel.Count == 0) return;
@@ -2257,6 +2260,24 @@ public partial class MainWindow : Window
         return panel;
     }
 
+    // Kleines Etikett mit dem Ergebnis aus „Aufräumen“ (Duplikat, Screenshot 97 % …)
+    private FrameworkElementFactory CleanBadge(double font)
+    {
+        var b = new FrameworkElementFactory(typeof(Border));
+        b.SetValue(Border.CornerRadiusProperty, new CornerRadius(font));
+        b.SetValue(Border.PaddingProperty, new Thickness(font * 0.55, 1, font * 0.55, 1));
+        b.SetBinding(Border.BackgroundProperty, new Binding("CleanBrush"));
+        b.SetBinding(UIElement.VisibilityProperty, new Binding("CleanVis"));
+        b.SetBinding(FrameworkElement.ToolTipProperty, new Binding("CleanReason"));
+        b.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        var t = new FrameworkElementFactory(typeof(TextBlock));
+        t.SetBinding(TextBlock.TextProperty, new Binding("CleanTag"));
+        t.SetValue(TextBlock.FontSizeProperty, font);
+        t.SetValue(TextBlock.ForegroundProperty, Brushes.White);
+        b.AppendChild(t);
+        return b;
+    }
+
     private FrameworkElementFactory CheckFactory(int size)
     {
         var cb = new FrameworkElementFactory(typeof(CheckBox));
@@ -2291,6 +2312,12 @@ public partial class MainWindow : Window
         badges.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Bottom);
         badges.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 2, 6));
         grid.AppendChild(badges);
+
+        var cleanTag = CleanBadge(size >= 96 ? 11 : 9);
+        cleanTag.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+        cleanTag.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Bottom);
+        cleanTag.SetValue(FrameworkElement.MarginProperty, new Thickness(3, 0, 0, 6));
+        grid.AppendChild(cleanTag);
 
         var cb = CheckFactory(size);
         cb.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
@@ -2343,6 +2370,10 @@ public partial class MainWindow : Window
         rowBadges.SetValue(DockPanel.DockProperty, Dock.Right);
         rowBadges.SetValue(FrameworkElement.MarginProperty, new Thickness(6, 0, 4, 0));
         dock.AppendChild(rowBadges);
+        var rowClean = CleanBadge(11);
+        rowClean.SetValue(DockPanel.DockProperty, Dock.Right);
+        rowClean.SetValue(FrameworkElement.MarginProperty, new Thickness(6, 0, 0, 0));
+        dock.AppendChild(rowClean);
 
         FrameworkElementFactory Text(string path, double size = 12, Brush? fg = null, string? fmt = null)
         {
@@ -2397,6 +2428,378 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
+
+
+    // ---------- Aufräumen: Papierkorb, Duplikate, wenig wertvolle Bilder ----------
+
+    private bool _cleanOnly;
+    private CancellationTokenSource? _cleanCts;
+    private OllamaClient? _ollama;
+    private List<OllamaModel> _aiModels = new();
+    private OllamaModel? _aiBest;
+    private int _vramMb;
+    private bool _aiChecked;
+    private string _aiUrlChecked = "";
+    private string _aiSummary = "";
+
+    private void Trash_Click(object sender, RoutedEventArgs e) => TrashPhotos();
+
+    private void TrashPhotos()
+    {
+        var targets = Visible.Where(p => p.IsChecked).ToList();
+        if (targets.Count == 0) targets = PhotoList.SelectedItems.OfType<PhotoItem>().ToList();
+        if (targets.Count == 0) { StatusText.Text = "Markiere zuerst die Fotos, die in den Papierkorb sollen."; return; }
+
+        string list = string.Join("\n", targets.Take(6).Select(p => "• " + p.RelPath)) + (targets.Count > 6 ? $"\n… und {targets.Count - 6} weitere" : "");
+        var ask = MessageBox.Show(this,
+            $"{targets.Count} {(targets.Count == 1 ? "Foto" : "Fotos")} in den Papierkorb verschieben?\n\n{list}\n\nDu kannst sie im Windows-Papierkorb wiederherstellen.",
+            "In den Papierkorb", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (ask != MessageBoxResult.Yes) return;
+
+        int ok = 0, failed = 0;
+        var log = new List<string>();
+        foreach (var p in targets)
+        {
+            try
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(p.Path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                string xmp = XmpSidecar.PathFor(p.Path);
+                if (File.Exists(xmp))
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(xmp, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                log.Add($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Papierkorb: {p.Path}");
+                _photos.Remove(p);
+                _autoChecked.Remove(p);
+                ok++;
+            }
+            catch { failed++; }
+        }
+        try
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FotoGeotagger");
+            Directory.CreateDirectory(dir);
+            File.AppendAllLines(Path.Combine(dir, "geloescht.log"), log);
+        }
+        catch { /* Protokoll ist Komfort */ }
+        UpdateCount();
+        UpdateExample();
+        StatusText.Text = failed == 0
+            ? $"{ok} {(ok == 1 ? "Foto" : "Fotos")} in den Papierkorb verschoben."
+            : $"{ok} in den Papierkorb verschoben, {failed} konnten nicht gelöscht werden (geöffnet oder schreibgeschützt?).";
+    }
+
+    // ---- KI (Ollama): Ersteinsatz-Prüfung und Modellwahl ----
+
+    private OllamaModel? ChosenModel()
+    {
+        if (!string.IsNullOrEmpty(_settings.AiModel))
+        {
+            var m = _aiModels.FirstOrDefault(x => x.Name == _settings.AiModel && x.Vision);
+            if (m != null) return m;
+        }
+        return _aiBest;
+    }
+
+    private async Task<bool> ProbeAiAsync(bool force)
+    {
+        string url = _settings.OllamaUrl;
+        if (_aiChecked && !force && _aiUrlChecked == url) return ChosenModel() != null;
+        _ollama = new OllamaClient(url);
+        _vramMb = await Task.Run(OllamaClient.DetectVramMb);
+        string? ver = await _ollama.VersionAsync();
+        _aiChecked = true; _aiUrlChecked = url;
+        if (ver == null)
+        {
+            _aiModels = new(); _aiBest = null;
+            _aiSummary = $"Ollama ist unter {url} nicht erreichbar. Starte Ollama oder prüfe die Adresse. Bis dahin arbeitet das Aufräumen nur mit Regeln und Prüfsummen.";
+            return false;
+        }
+        try { _aiModels = await _ollama.ListModelsAsync(); } catch { _aiModels = new(); }
+        _aiBest = AiAdvisor.Best(_aiModels, _vramMb);
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"Ollama {ver} läuft. ");
+        sb.Append(_vramMb > 0 ? $"Grafikspeicher: {_vramMb / 1024.0:0.#} GB. " : "Grafikkarte nicht erkannt (die KI läuft dann auf der CPU, langsamer). ");
+        var chosen = ChosenModel();
+        if (chosen != null) sb.Append($"Verwendet wird das Bildmodell {chosen.Name} ({chosen.Size / 1073741824.0:0.#} GB). ");
+        else sb.Append("Es ist noch kein Modell mit Bildverständnis installiert. ");
+        if (_aiModels.Count > 0 && !_aiModels.Any(m => m.Vision)) sb.Append("Die installierten Modelle verstehen nur Text. ");
+        bool offer = chosen == null || (_vramMb > 0 && chosen.Size / 1048576.0 < _vramMb * 0.7);
+        if (offer)
+        {
+            var sug = AiAdvisor.Suggest(_aiModels, _vramMb);
+            foreach (var s in sug)
+                sb.Append($"\nBesser geeignet: {s.Model} – {s.Why}. Installieren in der Eingabeaufforderung: {s.Command}");
+        }
+        _aiSummary = sb.ToString().Trim();
+        return chosen != null;
+    }
+
+    private async Task<AiJudge?> GetJudgeAsync()
+    {
+        if (_settings.AiOff) return null;
+        if (!await ProbeAiAsync(false)) return null;
+        var m = ChosenModel();
+        return m == null || _ollama == null ? null : new AiJudge(_ollama, m.Name);
+    }
+
+    private void FillAiModelBox()
+    {
+        AiModelBox.Items.Clear();
+        AiModelBox.Items.Add("Automatisch (bestes installiertes)");
+        foreach (var m in _aiModels.Where(x => x.Vision)) AiModelBox.Items.Add(m.Name);
+        int idx = string.IsNullOrEmpty(_settings.AiModel) ? 0 : AiModelBox.Items.IndexOf(_settings.AiModel);
+        if (idx < 0 && !string.IsNullOrEmpty(_settings.AiModel)) { AiModelBox.Items.Add(_settings.AiModel); idx = AiModelBox.Items.Count - 1; }
+        AiModelBox.SelectedIndex = Math.Max(idx, 0);
+    }
+
+    private void LoadAiOptions()
+    {
+        AiOffBox.IsChecked = _settings.AiOff;
+        AiUrlBox.Text = _settings.OllamaUrl;
+        SimilarSlider.Value = Math.Clamp(_settings.SimilarPct, 80, 99);
+        SimilarLabel.Text = _settings.SimilarPct + " %";
+        AiVerifyBox.IsChecked = _settings.AiVerifyDup;
+        AiClassifyBox.IsChecked = _settings.AiClassify;
+        FillAiModelBox();
+        if (_aiSummary.Length > 0) AiStatusText.Text = _aiSummary;
+    }
+
+    private void SaveAiOptions()
+    {
+        if (AiOffBox == null || AiUrlBox == null || AiModelBox.Items.Count == 0) return;
+        _settings.AiOff = AiOffBox.IsChecked == true;
+        string url = AiUrlBox.Text.Trim();
+        if (url.Length > 0 && url != _settings.OllamaUrl) { _settings.OllamaUrl = url; _aiChecked = false; }
+        _settings.AiModel = AiModelBox.SelectedIndex > 0 ? (AiModelBox.SelectedItem as string ?? "") : "";
+        _settings.SimilarPct = (int)SimilarSlider.Value;
+        _settings.AiVerifyDup = AiVerifyBox.IsChecked == true;
+        _settings.AiClassify = AiClassifyBox.IsChecked == true;
+        _settings.Save();
+    }
+
+    private void SimilarSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (SimilarLabel != null) SimilarLabel.Text = (int)e.NewValue + " %";
+    }
+
+    private async void AiProbe_Click(object sender, RoutedEventArgs e)
+    {
+        AiStatusText.Text = "Prüfe lokale KI …";
+        string url = AiUrlBox.Text.Trim();
+        if (url.Length > 0) _settings.OllamaUrl = url;
+        await ProbeAiAsync(true);
+        FillAiModelBox();
+        AiStatusText.Text = _aiSummary;
+    }
+
+    private async void Clean_Click(object sender, RoutedEventArgs e)
+    {
+        CleanInfoCount.Text = $"{Visible.Count()} Fotos in der Liste";
+        CleanInfoAi.Text = _settings.AiOff ? "KI aus" : "KI wird geprüft …";
+        CleanPopup.IsOpen = true;
+        if (_settings.AiOff) return;
+        bool ok = await ProbeAiAsync(false);
+        CleanInfoAi.Text = ok ? $"KI: Ollama · {ChosenModel()!.Name}" : "KI nicht verfügbar – nur Regeln und Hash";
+        if (!_settings.AiProbed)
+        {
+            _settings.AiProbed = true;
+            _settings.Save();
+            CleanPopup.IsOpen = false;
+            MessageBox.Show(this, "Erste Prüfung der KI-Möglichkeiten\n\n" + _aiSummary +
+                "\n\nDie Einstellungen findest du unter Optionen → KI-Erkennung.", "Aufräumen", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void CleanSettings_Click(object sender, RoutedEventArgs e) { CleanPopup.IsOpen = false; LoadAiOptions(); OptionsPopup.IsOpen = true; }
+
+    private void CleanReset_Click(object sender, RoutedEventArgs e)
+    {
+        CleanPopup.IsOpen = false;
+        ClearCleanTags();
+        StatusText.Text = "Funde zurückgesetzt.";
+    }
+
+    private void ClearCleanTags()
+    {
+        foreach (var p in _photos) { p.CleanTag = ""; p.CleanReason = ""; p.CleanGroup = 0; p.CleanRank = 0; }
+        _cleanOnly = false;
+        CleanOnlyBox.IsChecked = false;
+        CleanOnlyBox.Visibility = Visibility.Collapsed;
+        ApplyCleanSort();
+        CollectionViewSource.GetDefaultView(_photos).Refresh();
+        UpdateCount();
+    }
+
+    private void ApplyCleanSort()
+    {
+        var view = CollectionViewSource.GetDefaultView(_photos);
+        view.SortDescriptions.Clear();
+        if (_cleanOnly)
+        {
+            view.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameof(PhotoItem.CleanGroup), System.ComponentModel.ListSortDirection.Ascending));
+            view.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameof(PhotoItem.CleanRank), System.ComponentModel.ListSortDirection.Ascending));
+        }
+    }
+
+    private void CleanOnly_Click(object sender, RoutedEventArgs e)
+    {
+        _cleanOnly = CleanOnlyBox.IsChecked == true;
+        ApplyCleanSort();
+        CollectionViewSource.GetDefaultView(_photos).Refresh();
+        UpdateCount();
+    }
+
+    private async void CleanCard_Exact(object sender, RoutedEventArgs e) => await RunCleanAsync("exact");
+    private async void CleanCard_Similar(object sender, RoutedEventArgs e) => await RunCleanAsync("similar");
+    private async void CleanCard_Low(object sender, RoutedEventArgs e) => await RunCleanAsync("low");
+
+    private async Task RunCleanAsync(string kind)
+    {
+        CleanPopup.IsOpen = false;
+        var photos = Visible.ToList();
+        if (photos.Count == 0) { StatusText.Text = "Keine Fotos in der Liste."; return; }
+        _cleanCts?.Cancel();
+        var cts = _cleanCts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var prog = new Progress<string>(t => StatusText.Text = t);
+        var brushGreen = Brushes.SeaGreen; var brushWarn = new SolidColorBrush(Color.FromRgb(0xD9, 0x8A, 0x00)); var brushInfo = Brushes.SteelBlue;
+        var hits = new List<CleanHit>();
+        try
+        {
+            if (kind == "exact")
+            {
+                StatusText.Text = "Suche exakte Duplikate …";
+                hits = await Task.Run(() =>
+                {
+                    var res = new List<CleanHit>(); int gi = 0;
+                    foreach (var g in CleanupEngine.FindExact(photos, prog, ct))
+                    {
+                        gi++;
+                        var ranked = CleanupEngine.RankGroup(g);
+                        res.Add(new CleanHit(ranked[0], "Original", 0, "Bestes Exemplar bleibt", gi, 0, false));
+                        for (int i = 1; i < ranked.Count; i++)
+                            res.Add(new CleanHit(ranked[i], "Duplikat", 1, "Gleicher Inhalt wie " + ranked[0].Name, gi, i, true));
+                    }
+                    return res;
+                }, ct);
+            }
+            else if (kind == "similar")
+            {
+                StatusText.Text = "Suche ähnliche Bilder …";
+                var judge = _settings.AiVerifyDup ? await GetJudgeAsync() : null;
+                Func<PhotoItem, PhotoItem, Task<bool>>? verify = null;
+                if (judge != null)
+                    verify = async (a, b) =>
+                    {
+                        var ja = AiJudge.Jpeg(LoadImage(a.Path, 768)); var jb = AiJudge.Jpeg(LoadImage(b.Path, 768));
+                        return ja != null && jb != null && await judge.SameMotifAsync(ja, jb, ct);
+                    };
+                int pct = _settings.SimilarPct;
+                hits = await Task.Run(async () =>
+                {
+                    var res = new List<CleanHit>(); int gi = 0;
+                    foreach (var g in await CleanupEngine.FindSimilarAsync(photos, pct, verify, prog, ct))
+                    {
+                        gi++;
+                        var ranked = CleanupEngine.RankGroup(g);
+                        res.Add(new CleanHit(ranked[0], "Behalten", 0, "Bestes Exemplar: höchste Auflösung, GPS und Datum", gi, 0, false));
+                        ulong? h0 = CleanupEngine.DHash(ranked[0].Thumb);
+                        for (int i = 1; i < ranked.Count; i++)
+                        {
+                            ulong? hi = CleanupEngine.DHash(ranked[i].Thumb);
+                            int sim = h0 is ulong a && hi is ulong b ? 100 - CleanupEngine.Hamming(a, b) * 100 / 64 : pct;
+                            res.Add(new CleanHit(ranked[i], $"Ähnlich {sim} %", 1, "Ähnlich wie " + ranked[0].Name, gi, i, true));
+                        }
+                    }
+                    return res;
+                }, ct);
+            }
+            else
+            {
+                StatusText.Text = "Bewerte Bilder …";
+                var judge = _settings.AiClassify ? await GetJudgeAsync() : null;
+                hits = await Task.Run(async () =>
+                {
+                    var res = new List<CleanHit>();
+                    var rated = new List<(PhotoItem p, CleanupEngine.RuleResult r)>();
+                    int i = 0;
+                    foreach (var p in photos)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (ImageFormats.GroupOf(p.Path) == "Video") continue;
+                        rated.Add((p, CleanupEngine.Evaluate(p)));
+                        if (++i % 25 == 0) ((IProgress<string>)prog).Report($"Bewerte Bilder … {i}/{photos.Count}");
+                    }
+                    var aiResults = new Dictionary<PhotoItem, (string cat, int value, string reason)>();
+                    if (judge != null)
+                    {
+                        var uncertain = rated.Where(x => x.r.Score is >= 0.2 and < 0.85 && x.p.Thumb != null).OrderByDescending(x => x.r.Score).Take(150).ToList();
+                        int k = 0;
+                        foreach (var (p, _) in uncertain)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            ((IProgress<string>)prog).Report($"KI bewertet unsichere Fälle … {++k}/{uncertain.Count}");
+                            var jpg = AiJudge.Jpeg(p.Thumb, 768);
+                            if (jpg == null) continue;
+                            try { if (await judge.ClassifyAsync(jpg, ct) is { } r) aiResults[p] = r; }
+                            catch (OperationCanceledException) { throw; }
+                            catch { break; } // KI nicht mehr erreichbar: mit den Regeln weitermachen
+                        }
+                    }
+                    foreach (var (p, r) in rated)
+                    {
+                        double score = r.Score; string cat = r.Category; string reason = r.Reason;
+                        if (aiResults.TryGetValue(p, out var ai))
+                        {
+                            score = Math.Clamp(0.75 * (1 - ai.value / 100.0) + 0.25 * r.Score, 0, 0.99);
+                            string aiCat = ai.cat.ToLowerInvariant() switch
+                            {
+                                "screenshot" => "Screenshot", "notiz" => "Notiz", "dokument" => "Dokument", "meme" => "Meme", "werbung" => "Werbung", _ => ""
+                            };
+                            if (aiCat.Length > 0) cat = aiCat;
+                            reason = (ai.reason.Length > 0 ? ai.reason + " (KI)" : "KI-Bewertung") + (r.Reason.Length > 0 ? "; " + r.Reason : "");
+                        }
+                        if (score < 0.45) continue;
+                        bool suggest = score >= 0.75;
+                        int pct = (int)Math.Round(score * 100);
+                        res.Add(new CleanHit(p, suggest ? $"{cat} {pct} %" : $"Prüfen: {cat} {pct} %", score, reason, 0, (int)((1 - score) * 1000), suggest));
+                    }
+                    return res;
+                }, ct);
+            }
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex) { StatusText.Text = "Aufräumen fehlgeschlagen: " + ex.Message; return; }
+
+        // Ergebnis anzeigen: vorherige Funde und Markierungen zurücksetzen, Vorschläge markieren
+        foreach (var p in _photos) { p.CleanTag = ""; p.CleanReason = ""; p.CleanGroup = 0; p.CleanRank = 0; p.IsChecked = false; }
+        _autoChecked.Clear();
+        foreach (var h in hits)
+        {
+            h.Photo.CleanTag = h.Tag;
+            h.Photo.CleanReason = h.Reason;
+            h.Photo.CleanGroup = h.Group;
+            h.Photo.CleanRank = h.Rank;
+            h.Photo.CleanBrush = h.Tag is "Original" or "Behalten" ? brushGreen : h.Suggest ? brushWarn : brushInfo;
+            h.Photo.IsChecked = h.Suggest;
+        }
+        int marked = hits.Count(h => h.Suggest);
+        if (hits.Count == 0)
+        {
+            ClearCleanTags();
+            StatusText.Text = kind == "low" ? "Keine wenig wertvollen Bilder gefunden." : "Keine Duplikate gefunden.";
+            return;
+        }
+        CleanOnlyBox.Visibility = Visibility.Visible;
+        CleanOnlyBox.IsChecked = true;
+        _cleanOnly = true;
+        ApplyCleanSort();
+        CollectionViewSource.GetDefaultView(_photos).Refresh();
+        UpdateCount();
+        UpdateExample();
+        StatusText.Text = $"{hits.Count} Fotos gefunden, {marked} davon zum Löschen vorgeschlagen und markiert. Prüfe die Liste, ein Klick auf das Häkchen nimmt ein Foto heraus. Dann „Papierkorb“.";
+    }
 
     // ---------- Auswahl- und Datum-Popover ----------
 

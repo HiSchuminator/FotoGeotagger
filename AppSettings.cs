@@ -46,6 +46,14 @@ public class AppSettings
     public double? ColList { get; set; }
     public double? DetailHeight { get; set; }
     public bool PreviewOpen { get; set; } = true;
+    // KI-Erkennung (Aufräumen)
+    public bool AiOff { get; set; }
+    public bool AiProbed { get; set; }
+    public string AiModel { get; set; } = "";            // leer = automatisch das beste installierte Bildmodell
+    public string OllamaUrl { get; set; } = "http://localhost:11434";
+    public int SimilarPct { get; set; } = 90;
+    public bool AiVerifyDup { get; set; } = true;
+    public bool AiClassify { get; set; } = true;
     // Angehakte Formate (JPG, TIFF, PNG); null = alle.
     public List<string>? Formats { get; set; }
     public List<string>? VideoFormats { get; set; }

@@ -133,3 +133,4 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Zuordnen als Fenster mit vier Karten, Archiv-Chip mit durchsuchbarer Liste der besuchten Orte (v1.26).
 
 - Auswahl und Datum als Fenster im Stil von Zuordnen (v1.27).
+- Aufraeumen (v1.28): exakte Duplikate (SHA-256), aehnliche Bilder (dHash, Grenzfaelle optional per KI), wenig wertvolle Bilder (Screenshots, Chat-Bilder, Notizfotos: Regeln + KI); Loeschen nur in den Papierkorb (Entf, Protokoll geloescht.log); lokale KI ueber Ollama mit Erkennung des besten Bildmodells und Modellvorschlaegen, Einstellungen unter Optionen > KI-Erkennung. Online-KI ist fuer v1.29 geplant.

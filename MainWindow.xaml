@@ -85,7 +85,8 @@
                             ToolTip="Überschreiben, Ortsstichwörter, Dateidatum und Namensformat"/>
                 <Popup x:Name="OptionsPopup" PlacementTarget="{Binding ElementName=OptionsButton}" Placement="Bottom"
                        StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-200" Closed="OptionsPopup_Closed">
-                    <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="14" Width="380" Margin="0,4,8,8">
+                    <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="14" Width="400" Margin="0,4,8,8">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="760">
                         <StackPanel>
                             <TextBlock Text="BEIM SCHREIBEN" Style="{StaticResource GroupHead}"/>
                             <CheckBox x:Name="PlaceTextBox" Margin="0,8,0,0" Checked="FileDate_Changed" Unchecked="FileDate_Changed"
@@ -115,7 +116,24 @@
                                 <Run Text="Beispiel:" FontWeight="SemiBold" Foreground="{StaticResource Muted}"/>
                                 <Run x:Name="ExampleRun" Foreground="{StaticResource Muted}"/>
                             </TextBlock>
+                            <TextBlock Text="KI-ERKENNUNG (AUFRÄUMEN)" Style="{StaticResource GroupHead}" Margin="0,14,0,0"/>
+                            <TextBox x:Name="AiStatusText" Margin="0,8,0,0" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"
+                                     Text="Noch nicht geprüft. „Beste Variante suchen“ sucht lokal installierte KI (Ollama)."/>
+                            <CheckBox x:Name="AiOffBox" Margin="0,8,0,0"><TextBlock Text="KI nicht verwenden (nur Regeln und Hash)" TextWrapping="Wrap"/></CheckBox>
+                            <TextBlock Text="Modell (Ollama, mit Bildverständnis)" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
+                            <ComboBox x:Name="AiModelBox"/>
+                            <TextBlock Text="Ollama-Adresse" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,8,0,2"/>
+                            <TextBox x:Name="AiUrlBox" FontFamily="Consolas"/>
+                            <DockPanel Margin="0,10,0,0">
+                                <TextBlock x:Name="SimilarLabel" DockPanel.Dock="Right" Width="44" TextAlignment="Right"/>
+                                <TextBlock DockPanel.Dock="Left" Text="Ähnlichkeit ab" Margin="0,0,8,0"/>
+                                <Slider x:Name="SimilarSlider" Minimum="80" Maximum="99" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="SimilarSlider_Changed"/>
+                            </DockPanel>
+                            <CheckBox x:Name="AiVerifyBox" Margin="0,8,0,0"><TextBlock Text="KI prüft Grenzfälle bei ähnlichen Bildern" TextWrapping="Wrap"/></CheckBox>
+                            <CheckBox x:Name="AiClassifyBox" Margin="0,6,0,0"><TextBlock Text="KI prüft unsichere Fälle bei wenig wertvollen Bildern" TextWrapping="Wrap"/></CheckBox>
+                            <Button Content="Beste Variante suchen" Margin="0,10,0,0" HorizontalAlignment="Left" Padding="12,3" Click="AiProbe_Click"/>
                         </StackPanel>
+                        </ScrollViewer>
                     </Border>
                 </Popup>
             </Grid>
@@ -304,12 +322,50 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
+                        <ToggleButton x:Name="CleanOnlyBox" Style="{StaticResource Chip}" Content="Funde" Visibility="Collapsed" Margin="8,0,0,0" Click="CleanOnly_Click"
+                                      ToolTip="Nur die Funde aus „Aufräumen“ zeigen, nach Gruppen sortiert"/>
                         <ToggleButton x:Name="GroupDayButton" Style="{StaticResource Chip}" Content="nach Tag gruppieren" Margin="8,0,0,0"
                                       Checked="GroupDay_Changed" Unchecked="GroupDay_Changed"
                                       ToolTip="Fotos nach Aufnahmetag gruppieren; „Tag anwählen“ hakt einen ganzen Tag an"/>
                     </WrapPanel>
 
                     <DockPanel Grid.Row="3" Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" x:Name="CleanButton" Content="Aufräumen ▾" Padding="12,3" Margin="8,0,0,0" Click="Clean_Click"
+                                ToolTip="Doppelte und wenig wertvolle Bilder (Screenshots, Chat-Bilder, Notizfotos) finden"/>
+                        <Popup x:Name="CleanPopup" DockPanel.Dock="Left" PlacementTarget="{Binding ElementName=CleanButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                            <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="14" Width="450" Margin="0,4,8,8">
+                                <StackPanel>
+                                    <TextBlock Text="FOTOS AUFRÄUMEN" Style="{StaticResource GroupHead}"/>
+                                    <WrapPanel Margin="0,8,0,10"><Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="CleanInfoCount" FontSize="12"/></Border><Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="CleanInfoAi" FontSize="12"/></Border></WrapPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Exakte Duplikate" FontWeight="SemiBold"/><TextBlock Text="Gleicher Inhalt, ohne KI, sehr schnell. Das bessere Exemplar bleibt, der Rest wird zum Löschen markiert." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <Button Grid.Column="1" Content="Suchen" Padding="12,3" Margin="6,0,0,0" VerticalAlignment="Center" Click="CleanCard_Exact"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Ähnliche Bilder" FontWeight="SemiBold"/><TextBlock Text="Serien, verkleinerte Kopien, WhatsApp-Versionen. Ähnlichkeitsgrenze und KI-Prüfung der Grenzfälle stellst du unter Optionen ein." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <Button Grid.Column="1" Content="Suchen" Padding="12,3" Margin="6,0,0,0" VerticalAlignment="Center" Click="CleanCard_Similar"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Wenig wertvolle Bilder" FontWeight="SemiBold"/><TextBlock Text="Screenshots, Chat-Bilder, Notizfotos, Memes. Erst Regeln, bei unsicheren Fällen prüft die KI." FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <Button Grid.Column="1" Content="Suchen" Padding="12,3" Margin="6,0,0,0" VerticalAlignment="Center" Click="CleanCard_Low"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,2,0,8"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Funde zurücksetzen" Padding="8,2" FontSize="12" Background="Transparent" BorderThickness="0" Click="CleanReset_Click"/>
+                                        <Button DockPanel.Dock="Right" Content="KI-Einstellungen …" Padding="8,2" FontSize="12" Foreground="{StaticResource Accent}" Background="Transparent" BorderThickness="0" Click="CleanSettings_Click"/>
+                                        <TextBlock Text="Nichts wird ohne deine Bestätigung gelöscht." FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                        <Button DockPanel.Dock="Right" x:Name="TrashButton" Content="Papierkorb" Visibility="Collapsed" Padding="12,3" Margin="8,0,0,0" Foreground="#A32D2D" Click="Trash_Click"
+                                ToolTip="Markierte Fotos in den Windows-Papierkorb verschieben (Entf-Taste). Dort lassen sie sich wiederherstellen."/>
                         <Button DockPanel.Dock="Right" x:Name="PreviewToggle" Content="Vorschau ▾" Padding="12,3" Margin="8,0,0,0" Click="PreviewToggle_Click"
                                 ToolTip="Vorschaufenster unter der Liste ein- oder ausklappen (F4), um mehr Platz für die Fotoliste zu bekommen"/>
                         <Button DockPanel.Dock="Right" x:Name="ViewButton" Content="Anzeigen ▾" Padding="12,3" Margin="8,0,0,0" Click="ViewButton_Click"
@@ -329,6 +385,7 @@
                             <MenuItem Header="Markierung der Ausgewählten aufheben" Click="UnmarkSelected_Click"/>
                             <Separator/>
                             <MenuItem Header="GPS bei markierten Fotos entfernen …" Click="RemoveGps_Click"/>
+                            <MenuItem Header="In den Papierkorb …  (Entf)" Click="Trash_Click"/>
                             <Separator/>
                             <MenuItem Header="Alle ohne GPS markieren" Click="SelectNoGps_Click"/>
                             <MenuItem Header="Alle mit GPS markieren" Click="SelectWithGps_Click"/>
