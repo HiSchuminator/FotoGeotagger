@@ -16,6 +16,20 @@ namespace FotoGeotagger;
 
 public record CleanHit(PhotoItem Photo, string Tag, double Score, string Reason, int Group, int Rank, bool Suggest);
 
+public static class Eta
+{
+    // „7/40 (18 %) · noch ca. 2 Min 10 s“ – die Schätzung beruht auf dem bisherigen Tempo.
+    public static string Format(int done, int total, System.Diagnostics.Stopwatch sw)
+    {
+        string head = $"{done}/{total} ({(total > 0 ? done * 100 / total : 0)} %)";
+        if (done < 2 || sw.Elapsed.TotalSeconds < 3) return head + " · Restzeit wird geschätzt …";
+        double perItem = sw.Elapsed.TotalSeconds / done;
+        var left = TimeSpan.FromSeconds(Math.Max(0, perItem * (total - done)));
+        string t = left.TotalMinutes >= 1 ? $"{(int)left.TotalMinutes} Min {left.Seconds:00} s" : $"{Math.Max(1, (int)Math.Round(left.TotalSeconds))} s";
+        return $"{head} · noch ca. {t}";
+    }
+}
+
 public static class CleanupEngine
 {
     // ---- Exakte Duplikate (Prüfsumme) ----
@@ -98,11 +112,12 @@ public static class CleanupEngine
         if (verifyPair != null)
         {
             int k = 0;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             foreach (var (a, b) in border)
             {
                 ct.ThrowIfCancellationRequested();
                 if (Find(a) == Find(b)) continue;
-                progress?.Report($"KI prüft Grenzfälle … {++k}/{border.Count}");
+                progress?.Report("KI prüft Grenzfälle … " + Eta.Format(k++, border.Count, sw));
                 try { if (await verifyPair(items[a].p, items[b].p)) Union(a, b); } catch { /* KI nicht erreichbar: Grenzfall bleibt getrennt */ }
             }
         }

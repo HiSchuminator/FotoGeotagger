@@ -2899,10 +2899,11 @@ public partial class MainWindow : Window
                     {
                         var uncertain = rated.Where(x => x.r.Score is >= 0.2 and < 0.85 && x.p.Thumb != null).OrderByDescending(x => x.r.Score).Take(150).ToList();
                         int k = 0;
+                        var sw = System.Diagnostics.Stopwatch.StartNew();
                         foreach (var (p, _) in uncertain)
                         {
                             ct.ThrowIfCancellationRequested();
-                            ((IProgress<string>)prog).Report($"KI bewertet unsichere Fälle … {++k}/{uncertain.Count}");
+                            ((IProgress<string>)prog).Report("KI bewertet unsichere Fälle … " + Eta.Format(k++, uncertain.Count, sw));
                             var jpg = AiJudge.Jpeg(LoadImage(p.Path, 640) ?? p.Thumb, 640);
                             if (jpg == null) continue;
                             try { if (await judge.ClassifyAsync(jpg, ct) is { } r) aiResults[p] = r; }
