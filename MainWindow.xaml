@@ -132,6 +132,9 @@
                                       ToolTip="Aus: Die Originale behalten ihren Dateinamen, es werden nur Ort und Datum eingetragen. An: Sie werden zusätzlich nach dem Namensformat umbenannt.">
                                 <TextBlock Text="Dabei nach Namensformat umbenennen" TextWrapping="Wrap"/>
                             </CheckBox>
+                            <TextBlock Text="ORDNERSTRUKTUR IM ZIELORDNER" Style="{StaticResource GroupHead}" Margin="0,14,0,0"/>
+                            <ComboBox x:Name="FolderBox" Margin="0,8,0,0" Text="/" FontFamily="Consolas" TextBoxBase.TextChanged="Naming_Changed"
+                                      ToolTip="Unterordner, in die die Kopien im Zielordner einsortiert werden. Platzhalter wie im Dateinamen: YYYY, MM, DD, Bundesland, Ort. „/“ trennt Ebenen; „/“ allein = direkt im Zielordner. Nur im Kopie-Modus."/>
                             <TextBlock Text="DATEINAME" Style="{StaticResource GroupHead}" Margin="0,14,0,0"/>
                             <ComboBox x:Name="PatternBox" Margin="0,8,0,0" Text="YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX"
                                       FontFamily="Consolas" TextBoxBase.TextChanged="Naming_Changed"/>

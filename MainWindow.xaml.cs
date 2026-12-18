@@ -33,6 +33,7 @@ public partial class MainWindow : Window
             var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             string v = ver == null ? "" : $"{ver.Major}.{ver.Minor}";
             VersionText.Text = "Version " + v;
+            foreach (var fp in FolderPresets) FolderBox.Items.Add(fp);
             Title = "Foto-Geotagger " + v;
         }
         RestoreUiState();
@@ -69,6 +70,7 @@ public partial class MainWindow : Window
         if (s.DetailHeight is double dh && dh >= 110 && dh <= 900) DetailRow.Height = new GridLength(dh);
 
         if (!string.IsNullOrWhiteSpace(s.NamePattern)) PatternBox.Text = s.NamePattern;
+        if (!string.IsNullOrWhiteSpace(s.FolderPattern)) FolderBox.Text = s.FolderPattern;
         TargetBox.Text = s.TargetFolder;
         StateBox.Text = s.StateText;
         PlaceBox.Text = s.PlaceText;
@@ -90,6 +92,7 @@ public partial class MainWindow : Window
         s.UnknownDateOnly = UnknownDateBox.IsChecked == true;
         s.TargetFolder = TargetBox.Text;
         s.NamePattern = PatternBox.Text;
+        s.FolderPattern = FolderBox.Text;
         s.StateText = StateBox.Text;
         s.PlaceText = PlaceBox.Text;
         s.WinMaximized = WindowState == WindowState.Maximized;
@@ -367,6 +370,11 @@ public partial class MainWindow : Window
         "YYYY-MM-DD_HHMMSS_Bundesland_Ort_XXX",
         "YYYY-MM-DD_Bundesland_Ort_XXX",
         "YYYY-MM-DD_Bundesland_Ort"
+    };
+
+    private static readonly string[] FolderPresets =
+    {
+        "/", "YYYY", "YYYY/MM", "YYYY/YYYY-MM-DD", "YYYY-MM-DD", "Bundesland", "Bundesland/Ort", "YYYY/Bundesland/Ort"
     };
 
     private ComboBox HistoryBox(string key) => key switch
@@ -1588,14 +1596,17 @@ public partial class MainWindow : Window
 
     private void UpdateExample()
     {
-        if (ExampleRun == null || PatternBox == null || StateBox == null || PlaceBox == null) return;
+        if (ExampleRun == null || PatternBox == null || FolderBox == null || StateBox == null || PlaceBox == null) return;
 
         var sample = Visible.FirstOrDefault(p => p.IsChecked) ?? Visible.FirstOrDefault();
         DateTime date = sample?.DateTaken ?? DateTime.Now;
         string state = string.IsNullOrWhiteSpace(StateBox.Text) ? "Bayern" : StateBox.Text;
         string place = string.IsNullOrWhiteSpace(PlaceBox.Text) ? "Muenchen" : PlaceBox.Text;
 
-        ExampleRun.Text = " " + NameFormatter.Format(PatternBox.Text, date, state, place, 0)
+        string orig = sample != null ? Path.GetFileNameWithoutExtension(sample.Path) : "IMG_0001";
+        string subs = sample != null ? (Path.GetDirectoryName(sample.RelPath) ?? "") : "";
+        string rel = NameFormatter.FormatFolder(FolderBox.Text, date, state, place, orig, subs);
+        ExampleRun.Text = " " + (rel.Length > 0 ? rel.Replace(Path.DirectorySeparatorChar, '/') + "/" : "/") + NameFormatter.Format(PatternBox.Text, date, state, place, 0, orig, subs)
             + (sample != null ? Path.GetExtension(sample.Path).ToLowerInvariant() : ".jpg");
 
         int checkedCount = Visible.Count(p => p.IsChecked);
@@ -1659,7 +1670,9 @@ public partial class MainWindow : Window
             }
 
             string ext = Path.GetExtension(photo.Path).ToLowerInvariant();
-            string key = NameFormatter.Format(pattern, photo.DateTaken, state, place, -1);
+            string orig = Path.GetFileNameWithoutExtension(photo.Path), subs = Path.GetDirectoryName(photo.RelPath) ?? "";
+            string relFolder = overwrite ? "" : NameFormatter.FormatFolder(FolderBox.Text, photo.DateTaken, state, place, orig, subs);
+            string key = relFolder + "|" + NameFormatter.Format(pattern, photo.DateTaken, state, place, -1, orig, subs);
             counters.TryGetValue(key, out int n);
 
             // Bei gleichem Namen (Format ohne XXX) wird ein Zähler angehängt, sonst zählt XXX hoch.
@@ -1667,12 +1680,12 @@ public partial class MainWindow : Window
             int dup = 0;
             do
             {
-                string stem = NameFormatter.Format(pattern, photo.DateTaken, state, place, n);
+                string stem = NameFormatter.Format(pattern, photo.DateTaken, state, place, n, orig, subs);
                 if (stem.Length == 0) stem = "Foto";
                 dup = stem == prevStem ? dup + 1 : 0;
                 prevStem = stem;
                 // Beim Überschreiben bleibt das Foto in seinem Ordner; der eigene Name zählt nicht als Kollision.
-                string folder = overwrite ? Path.GetDirectoryName(photo.Path)! : target;
+                string folder = overwrite ? Path.GetDirectoryName(photo.Path)! : Path.Combine(target, relFolder);
                 dest = Path.Combine(folder, stem + (dup > 0 ? "_" + dup : "") + ext);
                 n++;
             } while ((File.Exists(dest) && !(overwrite && string.Equals(dest, photo.Path, StringComparison.OrdinalIgnoreCase)))
@@ -1734,6 +1747,29 @@ public partial class MainWindow : Window
                 }
             }
             catch { /* Prüfung ist Zugabe: bei Fehlern einfach ohne Hinweise weitermachen */ }
+
+            // Exakt gleicher Inhalt innerhalb der Auswahl: nur das erste Foto wird kopiert.
+            try
+            {
+                var snapshot = plan.ToList();
+                var exact = await Task.Run(() =>
+                {
+                    var res = new Dictionary<int, string>();
+                    var seen = new Dictionary<string, int>();
+                    foreach (var grp in snapshot.Select((p, i) => (p, i)).GroupBy(x => { try { return new FileInfo(x.p.Photo.Path).Length; } catch { return -1L; } }).Where(g => g.Key >= 0 && g.Count() > 1))
+                        foreach (var (p, i) in grp)
+                        {
+                            string h;
+                            try { using var fs = File.OpenRead(p.Photo.Path); h = grp.Key + ":" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fs)); }
+                            catch { continue; }
+                            if (seen.TryGetValue(h, out int first)) res[i] = snapshot[first].Photo.Path; else seen[h] = i;
+                        }
+                    return res;
+                });
+                foreach (var (i, orig) in exact)
+                    if (plan[i].DuplicateOf == null) { plan[i] = plan[i] with { DuplicateOf = orig }; dupCount++; }
+            }
+            catch { /* Zugabe */ }
         }
 
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -1853,6 +1889,7 @@ public partial class MainWindow : Window
                         }
 
                         if (File.Exists(item.Dest)) throw new IOException("Zieldatei existiert bereits.");
+                        Directory.CreateDirectory(Path.GetDirectoryName(item.Dest)!);
                         try
                         {
                             TagViaLocalTemp(photo.Path, item.Dest, item, PlaceFor(item), overwriteDest: false);
@@ -2148,6 +2185,7 @@ public partial class MainWindow : Window
     {
         bool on = OverwriteBox.IsChecked == true;
         TargetBox.IsEnabled = on == false;
+        FolderBox.IsEnabled = on == false;
         RenameBox.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         UpdateExample();
     }

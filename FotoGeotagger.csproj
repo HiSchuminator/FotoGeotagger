@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FotoGeotagger</AssemblyName>
     <RootNamespace>FotoGeotagger</RootNamespace>
-    <Version>1.17</Version>
+    <Version>1.18</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>

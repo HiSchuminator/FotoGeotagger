@@ -7,9 +7,9 @@ namespace FotoGeotagger;
 public static class NameFormatter
 {
     // Reihenfolge wichtig: HHMMSS muss vor MM erkannt werden.
-    private static readonly Regex Tokens = new("YYYY|HHMMSS|MM|DD|XXX|Bundesland|Ort", RegexOptions.Compiled);
+    private static readonly Regex Tokens = new("YYYY|HHMMSS|MM|DD|XXX|Bundesland|Ort|Original|Unterordner", RegexOptions.Compiled);
 
-    public static string Format(string pattern, DateTime date, string state, string place, int number)
+    public static string Format(string pattern, DateTime date, string state, string place, int number, string original = "", string sub = "")
     {
         string result = Tokens.Replace(pattern, m => m.Value switch
         {
@@ -20,12 +20,38 @@ public static class NameFormatter
             "XXX" => number < 0 ? "XXX" : number.ToString("000"),
             "Bundesland" => Clean(state),
             "Ort" => Clean(place),
+            "Original" => original,
+            "Unterordner" => sub.Replace('\\', '-').Replace('/', '-'),
             _ => m.Value
         });
 
         foreach (char c in Path.GetInvalidFileNameChars())
             result = result.Replace(c.ToString(), "");
         return result;
+    }
+
+    // Ordnerstruktur im Zielordner, z. B. "YYYY/MM" oder "Bundesland/Ort". Leer oder "/" = direkt im Zielordner.
+    public static string FormatFolder(string pattern, DateTime date, string state, string place, string original = "", string sub = "")
+    {
+        var parts = new List<string>();
+        foreach (var seg in (pattern ?? "").Split('/', '\\'))
+        {
+            string t = seg.Replace("XXX", "").Replace("HHMMSS", date.ToString("HHmmss")).Trim();
+            if (t.Length == 0) continue;
+            if (t == "Unterordner")
+            {
+                foreach (var sp in sub.Split('/', '\\'))
+                {
+                    string c = sp.Trim().Trim('.');
+                    foreach (char ic in Path.GetInvalidFileNameChars()) c = c.Replace(ic.ToString(), "");
+                    if (c.Length > 0) parts.Add(c);
+                }
+                continue;
+            }
+            string f = Format(t, date, state, place, 0, original, sub).Trim().Trim('.');
+            if (f.Length > 0) parts.Add(f);
+        }
+        return Path.Combine(parts.ToArray());
     }
 
     public static string Clean(string value)

@@ -34,6 +34,7 @@ public class AppSettings
     public bool GroupByDay { get; set; }
     public string TargetFolder { get; set; } = "";
     public string NamePattern { get; set; } = "";
+    public string FolderPattern { get; set; } = "";
     public string StateText { get; set; } = "";
     public string PlaceText { get; set; } = "";
     public double? WinLeft { get; set; }

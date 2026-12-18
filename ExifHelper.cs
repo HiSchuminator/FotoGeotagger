@@ -7,7 +7,7 @@ public static class ExifHelper
 {
     public static (DateTime Date, bool HasGps, bool HasExifDate) Read(string path)
     {
-        DateTime date = File.GetLastWriteTime(path);
+        DateTime date = new[] { File.GetCreationTime(path), File.GetLastWriteTime(path) }.Min();
         bool hasGps = false, hasExifDate = false;
         try
         {
