@@ -137,3 +137,4 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Online-KI (v1.29, optional): Google Gemini, OpenRouter (kostenlose Vision-Modelle) oder eigener OpenAI-kompatibler Endpunkt; API-Schluessel per DPAPI verschluesselt, Abfrage vor jedem Online-Lauf, nur verkleinerte Bilder ohne Metadaten, Modellliste und Verbindungstest unter Optionen > KI-Erkennung.
 - Startbild (v1.30): Splashscreen erscheint sofort beim Programmstart, bis das Hauptfenster geladen ist.
 - Restzeit-Anzeige (v1.31): bei der KI-Pruefung zeigt die Statuszeile Anzahl, Prozent und geschaetzte Restzeit.
+- Splashscreen mittig (v1.32): DPI-Manifest (PerMonitorV2), damit das Startbild auf skalierten Monitoren genau mittig erscheint.
