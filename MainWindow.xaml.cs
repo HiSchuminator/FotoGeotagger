@@ -2398,6 +2398,49 @@ public partial class MainWindow : Window
     }
 
 
+    // ---------- Auswahl- und Datum-Popover ----------
+
+    private void SelectPanel_Click(object sender, RoutedEventArgs e)
+    {
+        var vis = Visible.ToList();
+        int marked = vis.Count(p => p.IsChecked);
+        int noGps = vis.Count(p => !p.HasGps && !p.HasAssigned && !p.Done);
+        int clicked = PhotoList.SelectedItems.Count;
+        SelInfoVisible.Text = vis.Count == 1 ? "1 Foto sichtbar" : $"{vis.Count} Fotos sichtbar";
+        SelInfoMarked.Text = marked == 1 ? "1 Foto markiert" : $"{marked} Fotos markiert";
+        SelInfoNoGps.Text = $"{noGps} ohne GPS";
+        SelSubClicked.Text = clicked == 0
+            ? "Noch nichts angeklickt. Angeklickte Fotos sind in der Liste blau hinterlegt (Strg/Shift-Klick)."
+            : (clicked == 1 ? "1 Foto angeklickt (blau hinterlegt)" : $"{clicked} Fotos angeklickt (blau hinterlegt)");
+        SelectPopup.IsOpen = true;
+    }
+
+    private void SelCard_All(object sender, RoutedEventArgs e) { SelectPopup.IsOpen = false; MenuSelectAll_Click(sender, e); }
+    private void SelCard_None(object sender, RoutedEventArgs e) { SelectPopup.IsOpen = false; MenuSelectNone_Click(sender, e); }
+    private void SelCard_NoGps(object sender, RoutedEventArgs e) { SelectPopup.IsOpen = false; SelectNoGps_Click(sender, e); }
+    private void SelCard_WithGps(object sender, RoutedEventArgs e) { SelectPopup.IsOpen = false; SelectWithGps_Click(sender, e); }
+    private void SelCard_Mark(object sender, RoutedEventArgs e) { SelectPopup.IsOpen = false; MarkSelected_Click(sender, e); }
+    private void SelCard_Unmark(object sender, RoutedEventArgs e) { SelectPopup.IsOpen = false; UnmarkSelected_Click(sender, e); }
+
+    private void DatePanel_Click(object sender, RoutedEventArgs e)
+    {
+        var vis = Visible.ToList();
+        int marked = vis.Count(p => p.IsChecked);
+        var value = ReadDateFields();
+        DateInfoMarked.Text = marked == 1 ? "1 Foto markiert" : $"{marked} Fotos markiert";
+        DateInfoSet.Text = value is DateTime v ? $"Eingestellt: {v:dd.MM.yyyy HH:mm:ss}" : "Kein gültiges Datum eingestellt";
+        int unknown = vis.Count(IsUnknownDate);
+        DateInfoUnknown.Text = $"{unknown} mit unbekanntem Datum";
+        DateSubSet.Text = value is DateTime d
+            ? $"Das eingestellte Datum {d:dd.MM.yyyy HH:mm:ss} (Felder unter der Karte) auf alle markierten Fotos"
+            : "Stelle unter der Karte ein gültiges Datum und eine Uhrzeit (HH:mm:ss) ein.";
+        DatePopup.IsOpen = true;
+    }
+
+    private void DateCard_Set(object sender, RoutedEventArgs e) { DatePopup.IsOpen = false; DateToChecked_Click(sender, e); }
+    private void DateCard_Shift(object sender, RoutedEventArgs e) { DatePopup.IsOpen = false; ShiftDate_Click(sender, e); }
+    private void DateCard_Unknown(object sender, RoutedEventArgs e) { DatePopup.IsOpen = false; DateUnknown_Click(sender, e); }
+
     // ---------- Zuordnen-Popover ----------
 
     private void Assign_Click(object sender, RoutedEventArgs e)

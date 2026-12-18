@@ -80,6 +80,7 @@ public class HelpWindow : Window
         }),
         ("Karte und Pin", new[]
         {
+            "• Auswahl und Datum: Auch „Auswahl“ und „Datum“ öffnen ein Fenster im gleichen Stil wie „Zuordnen“. „Auswahl“ zeigt, wie viele Fotos sichtbar, markiert und ohne GPS sind, und bietet Alle markieren/abwählen, Ohne GPS/Mit GPS markieren und die Angeklickten (blau hinterlegt) markieren/aufheben. „Datum“ zeigt das eingestellte Datum und bietet Übertragen, Verschieben (falsche Kamerauhr) und Datum unbekannt (01.01.1900).",
             "• Ort zuordnen: Der Button „Zuordnen“ öffnet ein Fenster mit vier Wegen (Pin zuweisen, Ort eines Fotos übertragen, nach Zeit, GPX-Track). Oben stehen die markierten Fotos, der gesetzte Pin und die Zahl der Fotos mit zugeordnetem Ort; „Zuordnung entfernen“ nimmt den zugeordneten Ort wieder weg.",
             "• Besuchte Orte: Über der Karte zeigt ein Chip das Archiv („Archiv: Name · Fotos · Orte“). Ein Klick öffnet die Liste der Orte, nach Bundesland, Zuletzt oder Häufigste sortiert und mit Suchfeld. Ein Klick auf einen Ort springt die Karte dorthin, Doppelklick oder „Als Pin übernehmen“ setzt ihn als Pin. Die Ortsnamen werden einmal aus dem Internet geholt und gespeichert. Das Menü ⋯ neben dem Chip wählt den Archivordner und liest das Archiv neu ein.",
             "• Farben der Pins: Blau = dein gesetzter Pin (hier landen die Fotos). Rot = besuchte Orte aus dem Archiv (bereits getaggte Fotos). Grün = Fotos im Quellordner, die schon GPS haben.",

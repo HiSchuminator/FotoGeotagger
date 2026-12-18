@@ -198,20 +198,33 @@
                     </WrapPanel>
 
                     <WrapPanel Grid.Row="2" Margin="0,2,0,4">
-                        <Button Content="Auswahl ▾" Padding="10,3" Margin="0,0,6,4" Click="OpenMenu_Click">
-                            <Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Alle anwählen" Click="MenuSelectAll_Click"/>
-                                    <MenuItem Header="Alle abwählen" Click="MenuSelectNone_Click"/>
-                                    <Separator/>
-                                    <MenuItem Header="Alle ohne GPS markieren" Click="SelectNoGps_Click"/>
-                                    <MenuItem Header="Alle mit GPS markieren" Click="SelectWithGps_Click"/>
-                                    <Separator/>
-                                    <MenuItem Header="Ausgewählte markieren" Click="MarkSelected_Click"/>
-                                    <MenuItem Header="Markierung der Ausgewählten aufheben" Click="UnmarkSelected_Click"/>
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
+                        <Button x:Name="SelectButton" Content="Auswahl ▾" Padding="10,3" Margin="0,0,6,4" Click="SelectPanel_Click"
+                                ToolTip="Fotos markieren: alle, nach GPS-Status oder die angeklickten"/>
+                        <Popup x:Name="SelectPopup" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                            <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="14" Width="430" Margin="0,4,8,8">
+                                <StackPanel>
+                                    <TextBlock Text="FOTOS MARKIEREN" Style="{StaticResource GroupHead}"/>
+                                    <WrapPanel Margin="0,8,0,10"><Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="SelInfoVisible" FontSize="12"/></Border><Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="SelInfoMarked" FontSize="12"/></Border><Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="SelInfoNoGps" FontSize="12"/></Border></WrapPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Alle sichtbaren Fotos" FontWeight="SemiBold"/><TextBlock Text="Alles in der Liste, wie sie gerade gefiltert ist" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="Markieren" Padding="12,3" Margin="6,0,0,0" Click="SelCard_All"/><Button Content="Abwählen" Padding="12,3" Margin="6,0,0,0" Click="SelCard_None"/></StackPanel>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Nach GPS-Status" FontWeight="SemiBold"/><TextBlock Text="Nur Fotos ohne bzw. mit Standort im Foto" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="Ohne GPS" Padding="12,3" Margin="6,0,0,0" Click="SelCard_NoGps"/><Button Content="Mit GPS" Padding="12,3" Margin="6,0,0,0" Click="SelCard_WithGps"/></StackPanel>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Angeklickte Fotos" FontWeight="SemiBold"/><TextBlock x:Name="SelSubClicked" Text="In der Liste blau hinterlegt (Strg/Shift-Klick)" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="Markieren" Padding="12,3" Margin="6,0,0,0" Click="SelCard_Mark"/><Button Content="Aufheben" Padding="12,3" Margin="6,0,0,0" Click="SelCard_Unmark"/></StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
                         <Button x:Name="AssignButton" Content="Zuordnen ▾" Padding="10,3" Margin="0,0,6,4" Click="Assign_Click"
                                 ToolTip="Fotos einem Ort zuordnen: Pin, anderes Foto, Zeit oder GPX-Track"/>
                         <Popup x:Name="AssignPopup" PlacementTarget="{Binding ElementName=AssignButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
@@ -255,15 +268,33 @@
                                 </StackPanel>
                             </Border>
                         </Popup>
-                        <Button Content="Datum ▾" Padding="10,3" Margin="0,0,6,4" Click="OpenMenu_Click"
-                                ToolTip="Aufnahmedatum der markierten Fotos ändern">
-                            <Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Datum der markierten Fotos verschieben …" Click="ShiftDate_Click"/>
-                                    <MenuItem Header="Eingestelltes Datum auf markierte Fotos übertragen" Click="DateToChecked_Click"/>
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
+                        <Button x:Name="DateButton" Content="Datum ▾" Padding="10,3" Margin="0,0,6,4" Click="DatePanel_Click"
+                                ToolTip="Aufnahmedatum der markierten Fotos ändern"/>
+                        <Popup x:Name="DatePopup" PlacementTarget="{Binding ElementName=DateButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                            <Border Background="White" BorderBrush="#BDBDBD" BorderThickness="1" CornerRadius="8" Padding="14" Width="430" Margin="0,4,8,8">
+                                <StackPanel>
+                                    <TextBlock Text="AUFNAHMEDATUM ÄNDERN" Style="{StaticResource GroupHead}"/>
+                                    <WrapPanel Margin="0,8,0,10"><Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="DateInfoMarked" FontSize="12"/></Border><Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="DateInfoSet" FontSize="12"/></Border><Border Background="#F1F3F5" CornerRadius="10" Padding="8,1" Margin="0,0,6,4"><TextBlock x:Name="DateInfoUnknown" FontSize="12"/></Border></WrapPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Datum übertragen" FontWeight="SemiBold"/><TextBlock x:Name="DateSubSet" Text="" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="Übertragen" Padding="12,3" Margin="6,0,0,0" Click="DateCard_Set"/></StackPanel>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Datum verschieben" FontWeight="SemiBold"/><TextBlock Text="Für Kameras mit falscher Uhr: die markierten Fotos um Tage, Stunden und Minuten vor oder zurück" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="Verschieben …" Padding="12,3" Margin="6,0,0,0" Click="DateCard_Shift"/></StackPanel>
+                                    </Grid>
+                                    <Border Height="1" Background="#ECEFF2" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Datum unbekannt" FontWeight="SemiBold"/><TextBlock Text="Setzt die markierten Fotos auf 01.01.1900; sonst das gewählte Foto" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="Setzen" Padding="12,3" Margin="6,0,0,0" Click="DateCard_Unknown"/></StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
                         <Button Content="⋯" Padding="10,3" Margin="0,0,6,4" Click="OpenMenu_Click" ToolTip="Weitere Aktionen">
                             <Button.ContextMenu>
                                 <ContextMenu>

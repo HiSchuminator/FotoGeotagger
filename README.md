@@ -131,3 +131,5 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Vorschaufenster ein-/ausklappbar (Button "Vorschau" oder F4), v1.25.
 
 - Zuordnen als Fenster mit vier Karten, Archiv-Chip mit durchsuchbarer Liste der besuchten Orte (v1.26).
+
+- Auswahl und Datum als Fenster im Stil von Zuordnen (v1.27).
