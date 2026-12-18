@@ -125,13 +125,96 @@ public static class CleanupEngine
             .Select(g => g.Select(i => items[i].p).ToList()).ToList();
     }
 
-    // Besseres Exemplar zuerst: Auflösung, GPS, Aufnahmedatum, Dateigröße.
+    // Besseres Exemplar zuerst: Auflösung, GPS, Aufnahmedatum, Dateigröße, zuletzt kein „Kopie“-Name.
     public static List<PhotoItem> RankGroup(IEnumerable<PhotoItem> group) =>
         group.OrderByDescending(p => { var (w, h) = Dimensions(p.Path); return (long)w * h; })
              .ThenByDescending(p => p.HasGps || p.HasAssigned)
              .ThenByDescending(p => p.HasExifDate)
              .ThenByDescending(p => SafeLen(p.Path))
+             .ThenBy(p => CopyName.IsMatch(p.Name) ? 1 : 0)
              .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    // ---- Bewertung ähnlicher Bilder: die beste Fassung bleibt, nur eindeutig schlechtere werden vorgeschlagen ----
+
+    public record Quality(long Pixels, int W, int H, double Sharp, long Bytes, bool Gps, bool ExifDate);
+    public record Grade(PhotoItem Photo, string Kind, string Reason, bool Suggest);   // Kind: Best | Worse | Equal | GpsNote
+
+    private static readonly Regex CopyName = new(@"(kopie|copy|\(\d+\)|_\d$| - copy)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Schärfe: Varianz des Laplace-Filters bei fester Breite, damit Bilder verschiedener Größe vergleichbar sind.
+    public static double Sharpness(BitmapSource? src)
+    {
+        if (src == null || src.PixelWidth < 8 || src.PixelHeight < 8) return 0;
+        try
+        {
+            double f = 320.0 / src.PixelWidth;
+            BitmapSource s = Math.Abs(f - 1) > 0.02 ? new TransformedBitmap(src, new ScaleTransform(f, f)) : src;
+            var gray = new FormatConvertedBitmap(s, PixelFormats.Gray8, null, 0);
+            int w = gray.PixelWidth, h = gray.PixelHeight;
+            var px = new byte[w * h];
+            gray.CopyPixels(px, w, 0);
+            double sum = 0, sum2 = 0; long n = 0;
+            for (int y = 1; y < h - 1; y++)
+                for (int x = 1; x < w - 1; x++)
+                {
+                    int i = y * w + x;
+                    double l = 4 * px[i] - px[i - 1] - px[i + 1] - px[i - w] - px[i + w];
+                    sum += l; sum2 += l * l; n++;
+                }
+            if (n == 0) return 0;
+            double mean = sum / n;
+            return sum2 / n - mean * mean;
+        }
+        catch { return 0; }
+    }
+
+    private static Quality Measure(PhotoItem p, Func<string, int, BitmapSource?> load)
+    {
+        var (w, h) = Dimensions(p.Path);
+        return new Quality((long)w * h, w, h, Sharpness(load(p.Path, 640)), SafeLen(p.Path), p.HasGps || p.HasAssigned, p.HasExifDate);
+    }
+
+    public static List<Grade> GradeSimilar(IList<PhotoItem> group, Func<string, int, BitmapSource?> load)
+    {
+        var q = group.ToDictionary(p => p, p => Measure(p, load));
+        // 1. höchste Auflösung (bis 2 % Abstand gleichwertig), 2. Schärfe (15 %), 3. Dateigröße (10 %), 4. GPS, 5. Datum, 6. kein Kopie-Name
+        IEnumerable<PhotoItem> cand = group;
+        long maxPx = cand.Max(p => q[p].Pixels);
+        cand = cand.Where(p => q[p].Pixels >= maxPx * 0.98).ToList();
+        double maxSh = cand.Max(p => q[p].Sharp);
+        cand = cand.Where(p => q[p].Sharp >= maxSh * 0.85).ToList();
+        long maxB = cand.Max(p => q[p].Bytes);
+        cand = cand.Where(p => q[p].Bytes >= maxB * 0.9).ToList();
+        if (cand.Any(p => q[p].Gps)) cand = cand.Where(p => q[p].Gps).ToList();
+        if (cand.Any(p => q[p].ExifDate)) cand = cand.Where(p => q[p].ExifDate).ToList();
+        var best = cand.OrderBy(p => CopyName.IsMatch(p.Name) ? 1 : 0).ThenByDescending(p => q[p].Pixels).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).First();
+        var qb = q[best];
+
+        var res = new List<Grade> { new(best, "Best", $"Beste Fassung: {qb.W}×{qb.H}, {Mb(qb.Bytes)}", false) };
+        foreach (var p in group.Where(x => x != best).OrderByDescending(x => q[x].Pixels).ThenByDescending(x => q[x].Sharp))
+        {
+            var o = q[p];
+            var why = new List<string>();
+            if (o.Pixels < qb.Pixels * 0.98) why.Add($"geringere Auflösung ({o.W}×{o.H} statt {qb.W}×{qb.H})");
+            if (o.Pixels >= qb.Pixels * 0.98 && qb.Sharp > 0 && o.Sharp < qb.Sharp * 0.85) why.Add("unschärfer");
+            if (o.Pixels >= qb.Pixels * 0.98 && o.Bytes < qb.Bytes * 0.8) why.Add($"stärker komprimiert ({Mb(o.Bytes)} statt {Mb(qb.Bytes)})");
+            if (why.Count == 0)
+            {
+                res.Add(new(p, "Equal", $"Gleichwertig zu {best.Name} – bitte selbst entscheiden, nichts wird vorgeschlagen.", false));
+            }
+            else if (o.Gps && !qb.Gps)
+            {
+                res.Add(new(p, "GpsNote", $"Schlechter ({string.Join(", ", why)}), hat aber GPS-Daten, die {best.Name} nicht hat. Nicht vorgeschlagen.", false));
+            }
+            else
+            {
+                res.Add(new(p, "Worse", $"Schlechtere Fassung von {best.Name}: {string.Join(", ", why)}", true));
+            }
+        }
+        return res;
+    }
+
+    private static string Mb(long b) => b >= 1048576 ? $"{b / 1048576.0:0.#} MB" : $"{b / 1024.0:0} KB";
 
     public static (int w, int h) Dimensions(string path)
     {

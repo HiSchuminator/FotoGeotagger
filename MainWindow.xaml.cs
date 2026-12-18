@@ -2863,14 +2863,17 @@ public partial class MainWindow : Window
                     foreach (var g in await CleanupEngine.FindSimilarAsync(photos, pct, verify, prog, ct))
                     {
                         gi++;
-                        var ranked = CleanupEngine.RankGroup(g);
-                        res.Add(new CleanHit(ranked[0], "Behalten", 0, "Bestes Exemplar: höchste Auflösung, GPS und Datum", gi, 0, false));
-                        ulong? h0 = CleanupEngine.DHash(ranked[0].Thumb);
-                        for (int i = 1; i < ranked.Count; i++)
+                        var graded = CleanupEngine.GradeSimilar(g, LoadImage);
+                        var best = graded[0].Photo;
+                        res.Add(new CleanHit(best, "Behalten", 0, graded[0].Reason, gi, 0, false));
+                        ulong? h0 = CleanupEngine.DHash(best.Thumb);
+                        for (int i = 1; i < graded.Count; i++)
                         {
-                            ulong? hi = CleanupEngine.DHash(ranked[i].Thumb);
+                            var gr = graded[i];
+                            ulong? hi = CleanupEngine.DHash(gr.Photo.Thumb);
                             int sim = h0 is ulong a && hi is ulong b ? 100 - CleanupEngine.Hamming(a, b) * 100 / 64 : pct;
-                            res.Add(new CleanHit(ranked[i], $"Ähnlich {sim} %", 1, "Ähnlich wie " + ranked[0].Name, gi, i, true));
+                            string tag = gr.Kind switch { "Equal" => $"Gleichwertig {sim} %", "GpsNote" => "Hat GPS – prüfen", _ => $"Schlechter {sim} %" };
+                            res.Add(new CleanHit(gr.Photo, tag, 1, gr.Reason, gi, i, gr.Suggest));
                         }
                     }
                     return res;
