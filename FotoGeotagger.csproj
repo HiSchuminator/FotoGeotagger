@@ -8,10 +8,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FotoGeotagger</AssemblyName>
     <RootNamespace>FotoGeotagger</RootNamespace>
-    <Version>1.32</Version>
+    <Version>1.33</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>FotoGeotagger.Program</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>

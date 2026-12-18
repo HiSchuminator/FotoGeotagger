@@ -138,3 +138,4 @@ eingetragen und gehört nicht zum echten Aufnahmeort der Motive.
 - Startbild (v1.30): Splashscreen erscheint sofort beim Programmstart, bis das Hauptfenster geladen ist.
 - Restzeit-Anzeige (v1.31): bei der KI-Pruefung zeigt die Statuszeile Anzahl, Prozent und geschaetzte Restzeit.
 - Splashscreen mittig (v1.32): DPI-Manifest (PerMonitorV2), damit das Startbild auf skalierten Monitoren genau mittig erscheint.
+- Auswahldialoge im Hilfsprozess (v1.33): Quell-, Ziel-, Archivordner und Fotoauswahl laufen in einem eigenen Prozess, damit ein Absturz einer Windows-Kontextmenue-Erweiterung (z. B. Netzlaufwerk) nicht die App beendet.

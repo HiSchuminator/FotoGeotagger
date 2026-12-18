@@ -112,11 +112,10 @@ public partial class MainWindow : Window
 
     private async void ArchiveBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Archivordner mit den getaggten Fotos wählen" };
-        string start = NormalizePath(ArchiveBox.Text);
-        if (Directory.Exists(start)) dlg.InitialDirectory = start;
-        if (dlg.ShowDialog(this) != true) return;
-        ArchiveBox.Text = dlg.FolderName;
+        var (oc, path) = await Picker.PickAsync(this, true, "Archivordner mit den getaggten Fotos wählen", NormalizePath(ArchiveBox.Text));
+        if (oc == Picker.Outcome.Failed) { StatusText.Text = "Der Auswahldialog wurde unerwartet beendet (meist eine Erweiterung des Windows-Kontextmenüs, z. B. bei Netzlaufwerken). Die App läuft weiter – den Pfad kannst du auch direkt ins Feld eintragen."; return; }
+        if (oc != Picker.Outcome.Chosen) return;
+        ArchiveBox.Text = path;
         await RefreshArchiveAsync(false);
     }
 
@@ -928,27 +927,21 @@ public partial class MainWindow : Window
     // Ordner-Dialog: Man navigiert in den gewünschten Ordner; Unterordner werden (falls angehakt) mit eingelesen.
     private async Task BrowseSourceFolderAsync()
     {
-        var dlg = new OpenFolderDialog { Title = "Quellordner wählen" };
-        string start = NormalizePath(SourceBox.Text);
-        if (Directory.Exists(start)) dlg.InitialDirectory = start;
-        if (dlg.ShowDialog(this) != true) return;
-        SourceBox.Text = dlg.FolderName;
+        var (oc, path) = await Picker.PickAsync(this, true, "Quellordner wählen", NormalizePath(SourceBox.Text));
+        if (oc == Picker.Outcome.Failed) { StatusText.Text = "Der Auswahldialog wurde unerwartet beendet (meist eine Erweiterung des Windows-Kontextmenüs, z. B. bei Netzlaufwerken). Die App läuft weiter – den Pfad kannst du auch direkt ins Feld eintragen."; return; }
+        if (oc != Picker.Outcome.Chosen) return;
+        SourceBox.Text = path;
         await TryLoadSourceAsync();
     }
 
     // Foto-Dialog: Er zeigt die Bilder (Ansicht: Große Symbole = Vorschau), übernommen wird der Ordner des gewählten Fotos.
     private async Task BrowseSourcePhotoAsync()
     {
-        var dlg = new OpenFileDialog
-        {
-            Title = "Ein Foto im Quellordner wählen – der Ordner wird übernommen",
-            Filter = "Fotos und Videos|*.mp4;*.mov;*.m4v;*.avi;*.mkv;*.wmv;*.mts;*.m2ts;*.3gp;*.mpg;*.webm;*.jpg;*.jpeg;*.tif;*.tiff;*.png;*.heic;*.heif;*.hif;*.dng;*.cr2;*.cr3;*.nef;*.nrw;*.arw;*.orf;*.rw2;*.raf;*.pef;*.srw|Alle Dateien (*.*)|*.*",
-            CheckFileExists = true
-        };
-        string start = NormalizePath(SourceBox.Text);
-        if (Directory.Exists(start)) dlg.InitialDirectory = start;
-        if (dlg.ShowDialog(this) != true) return;
-        SourceBox.Text = Path.GetDirectoryName(dlg.FileName) ?? "";
+        const string filter = "Fotos und Videos|*.mp4;*.mov;*.m4v;*.avi;*.mkv;*.wmv;*.mts;*.m2ts;*.3gp;*.mpg;*.webm;*.jpg;*.jpeg;*.tif;*.tiff;*.png;*.heic;*.heif;*.hif;*.dng;*.cr2;*.cr3;*.nef;*.nrw;*.arw;*.orf;*.rw2;*.raf;*.pef;*.srw|Alle Dateien (*.*)|*.*";
+        var (oc, path) = await Picker.PickAsync(this, false, "Ein Foto im Quellordner wählen – der Ordner wird übernommen", NormalizePath(SourceBox.Text), filter);
+        if (oc == Picker.Outcome.Failed) { StatusText.Text = "Der Auswahldialog wurde unerwartet beendet (meist eine Erweiterung des Windows-Kontextmenüs, z. B. bei Netzlaufwerken). Die App läuft weiter – den Pfad kannst du auch direkt ins Feld eintragen."; return; }
+        if (oc != Picker.Outcome.Chosen) return;
+        SourceBox.Text = Path.GetDirectoryName(path) ?? "";
         await TryLoadSourceAsync();
     }
 
@@ -1021,10 +1014,11 @@ public partial class MainWindow : Window
         return s;
     }
 
-    private void BrowseTarget_Click(object sender, RoutedEventArgs e)
+    private async void BrowseTarget_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Zielordner wählen" };
-        if (dlg.ShowDialog(this) == true) TargetBox.Text = dlg.FolderName;
+        var (oc, path) = await Picker.PickAsync(this, true, "Zielordner wählen", NormalizePath(TargetBox.Text));
+        if (oc == Picker.Outcome.Failed) { StatusText.Text = "Der Auswahldialog wurde unerwartet beendet (meist eine Erweiterung des Windows-Kontextmenüs, z. B. bei Netzlaufwerken). Die App läuft weiter – den Pfad kannst du auch direkt ins Feld eintragen."; return; }
+        if (oc == Picker.Outcome.Chosen) TargetBox.Text = path;
     }
 
     private async Task LoadPhotosAsync(string folder)
